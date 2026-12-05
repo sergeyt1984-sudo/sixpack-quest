@@ -147,6 +147,8 @@
             cursor: pointer;
         }
     </style>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0f172a">
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden font-sans antialiased select-none">
 
@@ -2278,5 +2280,12 @@
             fitCanvasToScreen();
         };
     </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+</script>
 </body>
 </html>
