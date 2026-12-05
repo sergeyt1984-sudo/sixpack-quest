@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Кубики пресса 💪 — Визуальный трекер 24 недель (v1.2.0)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Сетчатый фон в стиле Obsidian Canvas */
+        .obsidian-grid {
+            background-color: #0b1120;
+            background-image:
+                radial-gradient(circle, rgba(148, 163, 184, 0.17) 1.25px, transparent 1.25px),
+                linear-gradient(to right, rgba(30, 41, 59, 0.3) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.3) 1px, transparent 1px);
+            background-size: 26px 26px, 130px 130px, 130px 130px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.65);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.9);
+        }
+
+        @keyframes flowLine {
+            to {
+                stroke-dashoffset: -20;
+            }
+        }
+        .edge-flowing {
+            stroke-dasharray: 5 5;
+            animation: flowLine 1.2s linear infinite;
+        }
+
+        .canvas-node {
+            box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .canvas-node:hover {
+            box-shadow: 0 18px 38px -6px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.16);
+        }
+
+        /* Кастомный чекбокс */
+        .task-check {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            min-width: 18px;
+            border-radius: 5px;
+            border: 1.5px solid #475569;
+            background: #0f172a;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.15s ease;
+        }
+        .task-check:hover {
+            border-color: #94a3b8;
+        }
+        .task-check:checked {
+            background-color: #10b981;
+            border-color: #10b981;
+        }
+        .task-check:checked::after {
+            content: '';
+            position: absolute;
+            left: 5px;
+            top: 2px;
+            width: 5px;
+            height: 9px;
+            border: solid #022c22;
+            border-width: 0 2.2px 2.2px 0;
+            transform: rotate(45deg);
+        }
+
+        /* Пульсирующая подсветка карточки дня при переходе из календаря */
+        @keyframes highlightDayPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.85), 0 0 24px rgba(16, 185, 129, 0.45);
+                border-color: #10b981;
+                transform: scale(1.015);
+            }
+            50% {
+                box-shadow: 0 0 0 8px rgba(16, 185, 129, 0), 0 0 32px rgba(16, 185, 129, 0.35);
+                border-color: #34d399;
+                transform: scale(1.02);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+                transform: scale(1);
+            }
+        }
+        .day-card-highlight {
+            animation: highlightDayPulse 0.85s ease-in-out 3;
+            border-color: #10b981 !important;
+            z-index: 10;
+        }
+
+        @keyframes toastPop {
+            from { opacity: 0; transform: translateY(14px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .toast-item {
+            animation: toastPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.85);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden font-sans antialiased select-none">
+
+    <!-- ===================================================================== -->
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ (HEADER / HUD)                                         -->
+    <!-- ===================================================================== -->
+    <header class="z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#0f172a]/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+        <!-- Левая часть: Название, версия v1.2.0 и текущий этап -->
+        <div class="flex items-center gap-2.5">
+            <div class="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-blue-500 text-slate-950 text-lg font-extrabold shadow-md shadow-emerald-500/20">
+                💪
+            </div>
+            <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">Кубики пресса 💪</h1>
+                    <span class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+                        v1.2.0
+                    </span>
+                    <span id="hudCurrentStageBadge" class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                        Текущий: Этап 1
+                    </span>
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    Закрыто: <span id="hudClosedDays" class="font-mono font-bold text-emerald-400">0</span> / 168 дн. • <span id="hudCurrentDayInfo" class="font-mono text-slate-300">День 1</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Центр: Общий прогресс-бар в процентах -->
+        <div class="order-3 xl:order-2 w-full xl:w-auto xl:flex-1 max-w-md min-w-[200px]">
+            <div class="flex justify-between items-center text-xs mb-1">
+                <span class="text-slate-300 font-medium">Общий прогресс (24 недели)</span>
+                <span id="hudTotalPercent" class="font-mono font-bold text-emerald-400 text-sm">0.00%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-800 shadow-inner">
+                <div id="hudTotalBar" class="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-400 transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Правая часть: Вкладки, Экспорт/Импорт бэкапа и Сброс -->
+        <div class="order-2 xl:order-3 flex flex-wrap items-center gap-1.5">
+            <!-- Переключатель 3 основных вкладок -->
+            <nav class="flex p-1 rounded-xl bg-slate-900 border border-slate-800">
+                <button id="btnViewCanvas" type="button" onclick="setViewMode('canvas')" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-blue-600 text-white shadow-sm">
+                    <span>Карта связей</span>
+                </button>
+                <button id="btnViewCalendar" type="button" onclick="setViewMode('calendar')" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-400 hover:text-white">
+                    <span>Календарь плана</span>
+                </button>
+                <button id="btnViewTracker" type="button" onclick="setViewMode('tracker')" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-400 hover:text-white">
+                    <span>Трекер дней</span>
+                </button>
+            </nav>
+
+            <!-- Кнопки Экспорта / Импорта / Сброса -->
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="exportBackupJson()" title="Скачать резервную копию прогресса (.json)" class="px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 hover:text-emerald-300 border border-slate-800 hover:border-emerald-500/40 text-[11px] font-semibold transition-colors">
+                    ⬇ <span class="hidden md:inline">Экспорт бэкапа</span><span class="md:hidden">Бэкап</span>
+                </button>
+                <button type="button" onclick="triggerImportFile()" title="Загрузить прогресс из файла (.json)" class="px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-sky-400 hover:text-sky-300 border border-slate-800 hover:border-sky-500/40 text-[11px] font-semibold transition-colors">
+                    ⬆ <span class="hidden md:inline">Импорт бэкапа</span><span class="md:hidden">Импорт</span>
+                </button>
+                <input id="importBackupInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportBackupFile(event)">
+
+                <button type="button" onclick="openResetModal()" title="Сбросить весь прогресс" class="px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 border border-slate-800 hover:border-rose-500/40 text-[11px] font-semibold transition-colors">
+                    Сброс
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ                                              -->
+    <!-- ===================================================================== -->
+    <main class="relative flex-1 w-full h-full overflow-hidden">
+
+        <!-- ================================================================= -->
+        <!-- ВКЛАДКА 1: КАРТА СВЯЗЕЙ (OBSIDIAN CANVAS)                         -->
+        <!-- ================================================================= -->
+        <div id="canvasModeContainer" class="relative w-full h-full obsidian-grid cursor-grab active:cursor-grabbing overflow-hidden">
+            <div id="canvasWorld" class="absolute top-0 left-0 origin-top-left will-change-transform" style="width: 3400px; height: 2000px;">
+                <svg id="canvasSvgEdges" class="absolute inset-0 w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div id="canvasNodesLayer" class="absolute inset-0 w-full h-full"></div>
+            </div>
+
+            <!-- Легенда в левом нижнем углу -->
+            <div class="absolute bottom-4 left-4 z-20 hidden md:flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[#1e293b]/90 backdrop-blur-md border border-slate-700/80 text-xs text-slate-300 shadow-xl">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Главная цель</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span>Этапы (1–5)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Питание (по плану)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Кардио / Силовая</span>
+            </div>
+
+            <!-- Контроллер зума и сброса масштаба -->
+            <div class="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#1e293b]/95 backdrop-blur-md border border-slate-700/80 shadow-xl">
+                <button type="button" onclick="changeZoom(-0.1)" title="Отдалить" class="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M20 12H4"/></svg>
+                </button>
+                <span id="zoomLabel" class="px-2 text-xs font-mono font-semibold text-slate-300 min-w-[46px] text-center">75%</span>
+                <button type="button" onclick="changeZoom(0.1)" title="Приблизить" class="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 4v16m8-8H4"/></svg>
+                </button>
+                <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+                <button type="button" onclick="fitCanvasToScreen()" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-blue-300 hover:text-white bg-blue-500/15 hover:bg-blue-500/30 border border-blue-500/30 transition-colors">
+                    Центр
+                </button>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- ВКЛАДКА 2: КАЛЕНДАРЬ ПЛАНА (АДАПТИВНЫЙ ПОД СМАРТФОНЫ 1..168)       -->
+        <!-- ================================================================= -->
+        <div id="calendarModeContainer" class="hidden w-full h-full overflow-y-auto bg-[#0f172a]">
+            <div class="max-w-7xl mx-auto px-2.5 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 pb-24">
+
+                <!-- Панель управления календарём -->
+                <div class="rounded-2xl bg-[#1e293b]/80 border border-slate-700/80 p-3.5 sm:p-5 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+                    <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                        <label for="planStartDateInput" class="text-xs font-semibold text-slate-200 flex items-center gap-2">
+                            <span>📅 Старт плана:</span>
+                            <input id="planStartDateInput" type="date" onchange="handleStartDateChange(this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono font-bold text-white focus:outline-none focus:border-blue-500">
+                        </label>
+                        <span id="planDateRangeSummary" class="text-[11px] sm:text-xs text-slate-400 font-mono">
+                            168 дней (24 недели)
+                        </span>
+                    </div>
+
+                    <!-- Легенда круговых индикаторов -->
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] sm:text-xs text-slate-300">
+                        <div class="flex items-center gap-1.5">
+                            <svg class="w-5 h-5" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#475569" stroke-width="3"/>
+                                <text x="18" y="21.5" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono" font-weight="700">12</text>
+                            </svg>
+                            <span class="text-slate-400">0%</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <svg class="w-5 h-5" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#334155" stroke-width="3"/>
+                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="91.1" stroke-dashoffset="45.5" stroke-linecap="round" transform="rotate(-90 18 18)"/>
+                                <text x="18" y="21.5" text-anchor="middle" fill="#7dd3fc" font-size="10" font-family="JetBrains Mono" font-weight="700">48</text>
+                            </svg>
+                            <span class="text-sky-300">Частично</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <svg class="w-5 h-5" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="15" fill="#10b981"/>
+                                <text x="18" y="21.5" text-anchor="middle" fill="#022c22" font-size="10" font-family="JetBrains Mono" font-weight="800">168</text>
+                            </svg>
+                            <span class="text-emerald-400 font-semibold">100%</span>
+                        </div>
+                    </div>
+
+                    <!-- Кнопка перехода к сегодня и фильтр месяцев -->
+                    <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+                        <button type="button" onclick="jumpToTodayInTracker()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 transition-colors">
+                            📍 Перейти к сегодня
+                        </button>
+                        <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                            <button id="btnCalFilterAll" type="button" onclick="setCalendarMonthFilter('all')" class="px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white">
+                                Все месяцы
+                            </button>
+                            <button id="btnCalFilterCurrent" type="button" onclick="setCalendarMonthFilter('current')" class="px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white">
+                                Текущий
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Легенда цветов этапов в календаре -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+                    <div id="calendarStagesLegend" class="flex flex-wrap items-center gap-2.5 sm:gap-3"></div>
+                    <span class="text-slate-400 text-[11px] sm:text-xs">💡 В кружке — день плана (1–168). Клик открывает день в трекере</span>
+                </div>
+
+                <!-- Сетка месяцев -->
+                <div id="calendarMonthsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
+
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- ВКЛАДКА 3: ТРЕКЕР ДНЕЙ (ПО ЭТАПАМ И НЕДЕЛЯМ + ОБМЕН ДНЕЙ)         -->
+        <!-- ================================================================= -->
+        <div id="trackerModeContainer" class="hidden w-full h-full overflow-y-auto bg-[#0f172a]">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-5 pb-24">
+
+                <!-- Вкладки выбора этапа (1..5) со статусами по дате -->
+                <div id="stageTabsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+
+                <!-- Информационная плашка математики выбранного этапа и фильтры -->
+                <div id="stageMathBanner" class="rounded-2xl bg-[#1e293b]/80 border border-slate-700/80 p-4 sm:p-5 shadow-xl"></div>
+
+                <!-- Сетка недель и дней выбранного этапа -->
+                <div id="stageWeeksContainer" class="space-y-6"></div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ СБРОСА ПРОГРЕССА                         -->
+    <!-- ===================================================================== -->
+    <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-2xl bg-[#1e293b] border border-slate-700 p-6 shadow-2xl">
+            <div class="flex items-center gap-3 text-rose-400 mb-3">
+                <div class="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                </div>
+                <h3 class="text-base font-bold text-white">Сбросить весь прогресс?</h3>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed mb-5">
+                Все выполненные задачи во всех 168 днях, пользовательские замены типов дней и позиции карточек на карте вернутся к исходному состоянию (0.00%).
+            </p>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors">
+                    Отмена
+                </button>
+                <button type="button" onclick="executeFullReset()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-600/25 transition-colors">
+                    Да, сбросить
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВСПЛЫВАЮЩИЕ УВЕДОМЛЕНИЯ -->
+    <div id="toastBox" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 1. КОНФИГУРАЦИЯ 5 ЭТАПОВ И РАСПИСАНИЯ (24 НЕДЕЛИ = 168 ДНЕЙ) — v1.2.0
+         * =========================================================================
+         */
+        const APP_VERSION = 'v1.2.0';
+        const TOTAL_QUEST_WEEKS = 24;
+        const TOTAL_QUEST_DAYS = 168;
+        const STORAGE_KEY = 'sixpack_quest_v1_2';
+
+        const STAGES_CONFIG = [
+            {
+                id: 'stage1',
+                number: 1,
+                name: 'Расплата',
+                fullTitle: 'Этап 1 (Расплата)',
+                weeksLabel: 'Недели 1–3',
+                startWeek: 1,
+                endWeek: 3,
+                weeksCount: 3,
+                daysCount: 21,
+                accentColor: '#3b82f6',
+                badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+            },
+            {
+                id: 'stage2',
+                number: 2,
+                name: 'Дисциплина',
+                fullTitle: 'Этап 2 (Дисциплина)',
+                weeksLabel: 'Недели 4–6',
+                startWeek: 4,
+                endWeek: 6,
+                weeksCount: 3,
+                daysCount: 21,
+                accentColor: '#8b5cf6',
+                badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/30'
+            },
+            {
+                id: 'stage3',
+                number: 3,
+                name: 'Постоянство',
+                fullTitle: 'Этап 3 (Постоянство)',
+                weeksLabel: 'Недели 7–14',
+                startWeek: 7,
+                endWeek: 14,
+                weeksCount: 8,
+                daysCount: 56,
+                accentColor: '#f59e0b',
+                badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            },
+            {
+                id: 'stage4',
+                number: 4,
+                name: 'Мастерство',
+                fullTitle: 'Этап 4 (Мастерство)',
+                weeksLabel: 'Недели 15–21',
+                startWeek: 15,
+                endWeek: 21,
+                weeksCount: 7,
+                daysCount: 49,
+                accentColor: '#10b981',
+                badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            },
+            {
+                id: 'stage5',
+                number: 5,
+                name: 'Последнее усилие',
+                fullTitle: 'Этап 5 (Последнее усилие)',
+                weeksLabel: 'Недели 22–24',
+                startWeek: 22,
+                endWeek: 24,
+                weeksCount: 3,
+                daysCount: 21,
+                accentColor: '#ef4444',
+                badgeClass: 'bg-red-500/15 text-red-300 border-red-500/30'
+            }
+        ];
+
+        const WEEK_DAYS_LABELS = [
+            { short: 'Пн', full: 'Понедельник' },
+            { short: 'Вт', full: 'Вторник' },
+            { short: 'Ср', full: 'Среда' },
+            { short: 'Чт', full: 'Четверг' },
+            { short: 'Пт', full: 'Пятница' },
+            { short: 'Сб', full: 'Суббота' },
+            { short: 'Вс', full: 'Воскресенье' }
+        ];
+
+        /* Расписание по умолчанию по дням недели (0=Пн .. 6=Вс) */
+        const DEFAULT_DAY_TYPE_BY_WEEKDAY = [
+            'rest',     // Пн (0)
+            'strength', // Вт (1)
+            'cardio',   // Ср (2)
+            'strength', // Чт (3)
+            'rest',     // Пт (4)
+            'strength', // Сб (5)
+            'cardio'    // Вс (6)
+        ];
+
+        const DAY_TYPE_META = {
+            strength: {
+                key: 'strength',
+                icon: '🏋️',
+                shortLabel: 'Силовая',
+                badgeText: 'Силовая (3 задачи)',
+                pillClass: 'bg-orange-500/15 text-orange-300 border-orange-500/35'
+            },
+            cardio: {
+                key: 'cardio',
+                icon: '🚴',
+                shortLabel: 'Кардио',
+                badgeText: 'Кардио (3 задачи)',
+                pillClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+            },
+            rest: {
+                key: 'rest',
+                icon: '🥗',
+                shortLabel: 'Отдых',
+                badgeText: 'Питание (2 задачи)',
+                pillClass: 'bg-slate-800 text-slate-300 border-slate-700'
+            }
+        };
+
+        const MONTHS_RU = [
+            'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+            'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
+        ];
+
+        const MONTHS_SHORT_RU = [
+            'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
+            'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'
+        ];
+
+        /* Вычисление ближайшего понедельника от сегодняшней даты */
+        function getNearestMondayIso() {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const day = today.getDay(); // 0=Вс, 1=Пн .. 6=Сб
+            const diffToMonday = day === 0 ? 1 : (day === 1 ? 0 : 8 - day);
+            const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diffToMonday);
+            return formatIsoDate(monday);
+        }
+
+        /* Состояние приложения */
+        let appState = {
+            startDate: getNearestMondayIso(),
+            completedTasks: {},      // { [taskId]: true }
+            dayTypeOverrides: {},    // { [globalDayNumber 1..168]: 'strength' | 'cardio' | 'rest' }
+            nodePositions: {},       // { [nodeId]: { x, y } }
+            activeStageId: null,     // Ручной или автоматический текущий этап
+            viewMode: 'canvas',
+            dayFilter: 'all',
+            calendarMonthFilter: 'all'
+        };
+
+        /* Открытый поповер обмена днями в трекере */
+        let openSwapMenuForGlobalDay = null;
+
+        /* Состояние камеры холста */
+        let camera = { x: 40, y: 20, scale: 0.72 };
+        let isPanning = false;
+        let panStart = { x: 0, y: 0 };
+        let draggingNodeId = null;
+        let dragNodeOffset = { x: 0, y: 0 };
+
+        /**
+         * =========================================================================
+         * 2. КАЛЕНДАРНАЯ ЛОГИКА И ДИНАМИЧЕСКИЕ ТИПЫ ДНЕЙ
+         * =========================================================================
+         */
+        function parseLocalDate(isoStr) {
+            const parts = (isoStr || getNearestMondayIso()).split('-').map(Number);
+            if (parts.length !== 3 || isNaN(parts[0])) {
+                return new Date();
+            }
+            return new Date(parts[0], parts[1] - 1, parts[2]);
+        }
+
+        function formatIsoDate(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatHumanDate(dateObj) {
+            return `${dateObj.getDate()} ${MONTHS_SHORT_RU[dateObj.getMonth()]}`;
+        }
+
+        /**
+         * Возвращает эффективный тип дня ('strength' | 'cardio' | 'rest')
+         * с учётом пользовательских переопределений или обменов внутри недели.
+         */
+        function getEffectiveDayType(globalDayNumber) {
+            const override = appState.dayTypeOverrides[globalDayNumber];
+            if (override && DAY_TYPE_META[override]) {
+                return override;
+            }
+            const weekdayIndex = (globalDayNumber - 1) % 7;
+            return DEFAULT_DAY_TYPE_BY_WEEKDAY[weekdayIndex];
+        }
+
+        /**
+         * Формирует задачи для конкретного дня плана (1..168)
+         * в зависимости от его эффективного типа.
+         */
+        function getTasksForGlobalDay(globalDayNumber) {
+            const effectiveType = getEffectiveDayType(globalDayNumber);
+            const prefix = `gd${globalDayNumber}`;
+            const tasks = [];
+
+            if (effectiveType === 'strength') {
+                tasks.push({
+                    id: `${prefix}_strength`,
+                    type: 'strength',
+                    label: 'Силовая тренировка с гирями'
+                });
+            } else if (effectiveType === 'cardio') {
+                tasks.push({
+                    id: `${prefix}_cardio`,
+                    type: 'cardio',
+                    label: 'Кардио-тренировка'
+                });
+            }
+
+            tasks.push(
+                {
+                    id: `${prefix}_diary`,
+                    type: 'diary',
+                    label: 'Заполнить дневник питания'
+                },
+                {
+                    id: `${prefix}_plan`,
+                    type: 'plan',
+                    label: 'Соблюсти норму питания'
+                }
+            );
+
+            return tasks;
+        }
+
+        /**
+         * Определяет текущий день (1..168) и текущий этап исключительно по сегодняшней дате
+         * относительно startDate — даже если в прошлых днях остались незакрытые задачи.
+         */
+        function getCalendarTimelineContext() {
+            const start = parseLocalDate(appState.startDate);
+            const now = new Date();
+            const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const startMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+
+            const msPerDay = 24 * 60 * 60 * 1000;
+            const diffDays = Math.floor((todayMidnight - startMidnight) / msPerDay);
+
+            let currentGlobalDay = 1;
+            let timelinePhase = 'active'; // 'before' | 'active' | 'after'
+
+            if (diffDays < 0) {
+                currentGlobalDay = 1;
+                timelinePhase = 'before';
+            } else if (diffDays >= TOTAL_QUEST_DAYS) {
+                currentGlobalDay = TOTAL_QUEST_DAYS;
+                timelinePhase = 'after';
+            } else {
+                currentGlobalDay = diffDays + 1;
+                timelinePhase = 'active';
+            }
+
+            const currentWeek = Math.ceil(currentGlobalDay / 7);
+            const currentStage = STAGES_CONFIG.find(s => currentWeek >= s.startWeek && currentWeek <= s.endWeek) || STAGES_CONFIG[0];
+
+            const stageStatuses = {};
+            STAGES_CONFIG.forEach(s => {
+                if (timelinePhase === 'before') {
+                    stageStatuses[s.id] = s.id === STAGES_CONFIG[0].id ? 'current' : 'future';
+                } else if (timelinePhase === 'after') {
+                    stageStatuses[s.id] = s.id === STAGES_CONFIG[STAGES_CONFIG.length - 1].id ? 'current' : 'past';
+                } else {
+                    if (s.endWeek < currentWeek) stageStatuses[s.id] = 'past';
+                    else if (s.startWeek > currentWeek) stageStatuses[s.id] = 'future';
+                    else stageStatuses[s.id] = 'current';
+                }
+            });
+
+            return {
+                todayIso: formatIsoDate(todayMidnight),
+                diffDays,
+                currentGlobalDay,
+                currentWeek,
+                currentStage,
+                timelinePhase,
+                stageStatuses
+            };
+        }
+
+        /**
+         * Строит полный массив из 168 дней плана с датами, типами, задачами и статусом
+         */
+        function buildAllPlanDays(timelineCtx) {
+            const baseDate = parseLocalDate(appState.startDate);
+            const allDays = [];
+            let globalDayCounter = 0;
+
+            STAGES_CONFIG.forEach(stage => {
+                for (let d = 0; d < stage.daysCount; d++) {
+                    const globalDayNumber = globalDayCounter + 1;
+                    const currentDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + globalDayCounter);
+                    const isoDate = formatIsoDate(currentDate);
+                    const weekdayIndex = globalDayCounter % 7;
+                    const weekdayLabel = WEEK_DAYS_LABELS[weekdayIndex];
+                    const effectiveType = getEffectiveDayType(globalDayNumber);
+                    const typeMeta = DAY_TYPE_META[effectiveType];
+                    const isOverridden = !!appState.dayTypeOverrides[globalDayNumber] &&
+                        appState.dayTypeOverrides[globalDayNumber] !== DEFAULT_DAY_TYPE_BY_WEEKDAY[weekdayIndex];
+
+                    const tasks = getTasksForGlobalDay(globalDayNumber);
+                    const doneCount = tasks.filter(t => !!appState.completedTasks[t.id]).length;
+                    const ratio = tasks.length > 0 ? doneCount / tasks.length : 0;
+
+                    allDays.push({
+                        globalDayNumber,
+                        globalWeekNumber: Math.ceil(globalDayNumber / 7),
+                        weekdayIndex,
+                        weekdayLabel,
+                        effectiveType,
+                        typeMeta,
+                        isOverridden,
+                        stage,
+                        dayIndexInStage: d,
+                        dayNumberInStage: d + 1,
+                        dateObj: currentDate,
+                        isoDate,
+                        humanDate: formatHumanDate(currentDate),
+                        isToday: isoDate === timelineCtx.todayIso,
+                        tasks,
+                        doneCount,
+                        totalTasks: tasks.length,
+                        ratio,
+                        isClosed: doneCount === tasks.length
+                    });
+
+                    globalDayCounter++;
+                }
+            });
+
+            return allDays;
+        }
+
+        /**
+         * Точный расчёт процентов по всем этапам и общей цели с учётом актуальных типов дней
+         */
+        function computeFullStatistics() {
+            let totalQuestPercent = 0;
+            let totalClosedDays = 0;
+            const stagesStats = {};
+
+            let globalDayCursor = 1;
+
+            STAGES_CONFIG.forEach(stage => {
+                const totalDaysInStage = stage.daysCount;
+                const dayWeightInStage = 100 / totalDaysInStage;
+                const stageWeightInQuest = stage.weeksCount / TOTAL_QUEST_WEEKS;
+
+                let stagePercent = 0;
+                let closedDaysInStage = 0;
+
+                let diaryDone = 0, diaryTotal = totalDaysInStage;
+                let planDone = 0, planTotal = totalDaysInStage;
+                let cardioDone = 0, cardioTotal = 0;
+                let strengthDone = 0, strengthTotal = 0;
+
+                for (let d = 0; d < totalDaysInStage; d++) {
+                    const globalDayNumber = globalDayCursor++;
+                    const tasks = getTasksForGlobalDay(globalDayNumber);
+                    const taskWeightInStage = dayWeightInStage / tasks.length;
+
+                    let doneInThisDay = 0;
+                    tasks.forEach(t => {
+                        if (t.type === 'cardio') cardioTotal++;
+                        if (t.type === 'strength') strengthTotal++;
+
+                        if (appState.completedTasks[t.id]) {
+                            doneInThisDay++;
+                            stagePercent += taskWeightInStage;
+
+                            if (t.type === 'diary') diaryDone++;
+                            if (t.type === 'plan') planDone++;
+                            if (t.type === 'cardio') cardioDone++;
+                            if (t.type === 'strength') strengthDone++;
+                        }
+                    });
+
+                    if (doneInThisDay === tasks.length) {
+                        closedDaysInStage++;
+                        totalClosedDays++;
+                    }
+                }
+
+                if (closedDaysInStage === totalDaysInStage) {
+                    stagePercent = 100;
+                } else {
+                    stagePercent = Math.min(100, Math.max(0, stagePercent));
+                }
+
+                const questContribution = stagePercent * stageWeightInQuest;
+                totalQuestPercent += questContribution;
+
+                stagesStats[stage.id] = {
+                    totalDays: totalDaysInStage,
+                    dayWeightPercent: dayWeightInStage,
+                    stageWeightPercent: stageWeightInQuest * 100,
+                    stagePercent,
+                    questContribution,
+                    closedDays: closedDaysInStage,
+                    branches: {
+                        diary: { done: diaryDone, total: diaryTotal },
+                        plan: { done: planDone, total: planTotal },
+                        cardio: { done: cardioDone, total: cardioTotal },
+                        strength: { done: strengthDone, total: strengthTotal }
+                    }
+                };
+            });
+
+            if (totalClosedDays === TOTAL_QUEST_DAYS) {
+                totalQuestPercent = 100;
+            }
+
+            return {
+                totalQuestPercent: Math.min(100, totalQuestPercent),
+                totalClosedDays,
+                stagesStats
+            };
+        }
+
+        /**
+         * =========================================================================
+         * 3. ВКЛАДКА 1: КАРТА СВЯЗЕЙ (OBSIDIAN CANVAS)
+         * =========================================================================
+         */
+        function buildCanvasGraph(stats, timelineCtx) {
+            const nodes = [];
+            const edges = [];
+
+            nodes.push({
+                id: 'root_goal',
+                type: 'goal',
+                defaultX: 1220,
+                defaultY: 60,
+                width: 340,
+                title: 'Кубики пресса 💪',
+                subtitle: '24 недели • 168 дней • 5 этапов',
+                percent: stats.totalQuestPercent,
+                metaText: `Закрыто дней: ${stats.totalClosedDays} из ${TOTAL_QUEST_DAYS}`,
+                accent: '#10b981'
+            });
+
+            const stageSpacingX = 560;
+            const startX = 140;
+            const stageY = 300;
+
+            STAGES_CONFIG.forEach((stage, idx) => {
+                const stStat = stats.stagesStats[stage.id];
+                const status = timelineCtx.stageStatuses[stage.id];
+                const sx = startX + idx * stageSpacingX;
+                const stageNodeId = `node_${stage.id}`;
+
+                nodes.push({
+                    id: stageNodeId,
+                    type: 'stage',
+                    stageId: stage.id,
+                    status: status,
+                    defaultX: sx,
+                    defaultY: stageY,
+                    width: 320,
+                    badge: `${stage.weeksLabel} • Вклад: ${stStat.stageWeightPercent.toFixed(2)}%`,
+                    title: stage.fullTitle,
+                    subtitle: `1 день = ${stStat.dayWeightPercent.toFixed(2)}% этапа`,
+                    percent: stStat.stagePercent,
+                    metaText: `Закрыто дней: ${stStat.closedDays} / ${stStat.totalDays}`,
+                    accent: stage.accentColor
+                });
+
+                edges.push({
+                    from: 'root_goal',
+                    to: stageNodeId,
+                    color: stage.accentColor,
+                    active: status === 'current' || stStat.stagePercent > 0
+                });
+
+                // Ветка Питания (без жёстких цифр калоража)
+                const foodNodeId = `${stage.id}_food`;
+                const foodX = sx - 45;
+                const foodY = stageY + 275;
+                const foodDone = stStat.branches.diary.done + stStat.branches.plan.done;
+                const foodTotal = stStat.branches.diary.total + stStat.branches.plan.total;
+
+                nodes.push({
+                    id: foodNodeId,
+                    type: 'leaf',
+                    stageId: stage.id,
+                    defaultX: foodX,
+                    defaultY: foodY,
+                    width: 240,
+                    badge: 'ЕЖЕДНЕВНО (7 ДН/НЕД)',
+                    title: '🥗 Питание (по плану)',
+                    subtitle: 'Дневник + Соблюдение плана',
+                    percent: foodTotal ? (foodDone / foodTotal) * 100 : 0,
+                    metaText: `Задач: ${foodDone} / ${foodTotal}`,
+                    accent: '#f59e0b'
+                });
+                edges.push({ from: stageNodeId, to: foodNodeId, color: '#f59e0b', active: foodDone > 0 });
+
+                // Подузел: Дневник
+                const diaryNodeId = `${stage.id}_diary`;
+                nodes.push({
+                    id: diaryNodeId,
+                    type: 'subleaf',
+                    stageId: stage.id,
+                    defaultX: foodX - 45,
+                    defaultY: foodY + 195,
+                    width: 155,
+                    title: '📓 Дневник',
+                    subtitle: `${stStat.branches.diary.done}/${stStat.branches.diary.total} дн.`,
+                    percent: stStat.branches.diary.total ? (stStat.branches.diary.done / stStat.branches.diary.total) * 100 : 0,
+                    accent: '#fbbf24'
+                });
+                edges.push({ from: foodNodeId, to: diaryNodeId, color: '#fbbf24', active: stStat.branches.diary.done > 0 });
+
+                // Подузел: Соблюдение плана
+                const planNodeId = `${stage.id}_plan`;
+                nodes.push({
+                    id: planNodeId,
+                    type: 'subleaf',
+                    stageId: stage.id,
+                    defaultX: foodX + 125,
+                    defaultY: foodY + 195,
+                    width: 175,
+                    title: '✅ Соблюдение плана',
+                    subtitle: `${stStat.branches.plan.done}/${stStat.branches.plan.total} дн.`,
+                    percent: stStat.branches.plan.total ? (stStat.branches.plan.done / stStat.branches.plan.total) * 100 : 0,
+                    accent: '#34d399'
+                });
+                edges.push({ from: foodNodeId, to: planNodeId, color: '#34d399', active: stStat.branches.plan.done > 0 });
+
+                // Ветка Кардио
+                const cardioNodeId = `${stage.id}_cardio`;
+                const cardioX = sx + 225;
+                const cardioY = stageY + 275;
+                const cardioPct = stStat.branches.cardio.total > 0
+                    ? (stStat.branches.cardio.done / stStat.branches.cardio.total) * 100
+                    : 0;
+                nodes.push({
+                    id: cardioNodeId,
+                    type: 'leaf',
+                    stageId: stage.id,
+                    defaultX: cardioX,
+                    defaultY: cardioY,
+                    width: 225,
+                    badge: 'БАЗОВО: СР, ВС (ГИБКО)',
+                    title: '🚴 Кардио',
+                    subtitle: 'Кардио-нагрузка',
+                    percent: cardioPct,
+                    metaText: `Тренировок: ${stStat.branches.cardio.done} / ${stStat.branches.cardio.total}`,
+                    accent: '#38bdf8'
+                });
+                edges.push({ from: stageNodeId, to: cardioNodeId, color: '#38bdf8', active: stStat.branches.cardio.done > 0 });
+
+                // Ветка Силовая с гирями
+                const strengthNodeId = `${stage.id}_strength`;
+                const strengthX = sx + 225;
+                const strengthY = cardioY + 195;
+                const strengthPct = stStat.branches.strength.total > 0
+                    ? (stStat.branches.strength.done / stStat.branches.strength.total) * 100
+                    : 0;
+                nodes.push({
+                    id: strengthNodeId,
+                    type: 'leaf',
+                    stageId: stage.id,
+                    defaultX: strengthX,
+                    defaultY: strengthY,
+                    width: 225,
+                    badge: 'БАЗОВО: ВТ, ЧТ, СБ (ГИБКО)',
+                    title: '🏋️ Силовая с гирями',
+                    subtitle: 'Силовая база и кор',
+                    percent: strengthPct,
+                    metaText: `Тренировок: ${stStat.branches.strength.done} / ${stStat.branches.strength.total}`,
+                    accent: '#f97316'
+                });
+                edges.push({ from: stageNodeId, to: strengthNodeId, color: '#f97316', active: stStat.branches.strength.done > 0 });
+            });
+
+            nodes.forEach(n => {
+                const savedPos = appState.nodePositions[n.id];
+                n.x = savedPos ? savedPos.x : n.defaultX;
+                n.y = savedPos ? savedPos.y : n.defaultY;
+            });
+
+            return { nodes, edges };
+        }
+
+        function renderCanvas(stats, timelineCtx) {
+            const { nodes, edges } = buildCanvasGraph(stats, timelineCtx);
+            const nodesLayer = document.getElementById('canvasNodesLayer');
+            nodesLayer.innerHTML = '';
+
+            nodes.forEach(node => {
+                const el = document.createElement('div');
+                el.id = `cnode_${node.id}`;
+                el.style.left = `${node.x}px`;
+                el.style.top = `${node.y}px`;
+                el.style.width = `${node.width}px`;
+                el.style.borderColor = `${node.accent}66`;
+
+                const isComplete = node.percent >= 100;
+
+                if (node.type === 'goal') {
+                    el.className = 'node-drag-zone canvas-node absolute rounded-2xl bg-[#1e293b]/95 backdrop-blur-md border-2 p-4 cursor-grab active:cursor-grabbing';
+                    el.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                ГЛАВНАЯ ЦЕЛЬ
+                            </span>
+                            <span class="font-mono text-base font-extrabold text-emerald-400">${node.percent.toFixed(2)}%</span>
+                        </div>
+                        <h2 class="text-lg font-extrabold text-white">${node.title}</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">${node.subtitle}</p>
+                        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden my-2.5">
+                            <div class="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-400 transition-all duration-300" style="width: ${node.percent}%"></div>
+                        </div>
+                        <div class="text-[11px] font-mono text-slate-300">${node.metaText}</div>
+                    `;
+                } else if (node.type === 'stage') {
+                    const isCurrentStage = node.status === 'current';
+                    let statusBadgeHtml = '';
+                    if (node.status === 'current') {
+                        statusBadgeHtml = `<span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded bg-amber-400 text-slate-950 shadow-sm">📍 ТЕКУЩИЙ</span>`;
+                    } else if (node.status === 'past') {
+                        statusBadgeHtml = `<span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-slate-800 text-slate-300 border border-slate-700">ПРОШЕДШИЙ</span>`;
+                    } else {
+                        statusBadgeHtml = `<span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-slate-900 text-slate-400 border border-slate-800">БУДУЩИЙ</span>`;
+                    }
+
+                    el.className = `node-drag-zone canvas-node absolute rounded-2xl bg-[#1e293b]/95 backdrop-blur-md border p-4 cursor-grab active:cursor-grabbing ${
+                        isCurrentStage ? 'ring-2 ring-amber-400/90 shadow-amber-500/20' : ''
+                    }`;
+                    if (isCurrentStage) {
+                        el.style.borderColor = '#fbbf24';
+                    }
+
+                    el.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            ${statusBadgeHtml}
+                            <span class="font-mono text-sm font-extrabold ${isComplete ? 'text-emerald-400' : 'text-white'}">${node.percent.toFixed(1)}%</span>
+                        </div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider mb-0.5" style="color:${node.accent}">${node.badge}</div>
+                        <h3 class="text-base font-bold text-white">${node.title}</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">${node.subtitle}</p>
+                        <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden my-2.5">
+                            <div class="h-full rounded-full transition-all duration-300" style="width: ${node.percent}%; background-color: ${isComplete ? '#10b981' : node.accent}"></div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <span class="text-[11px] font-mono text-slate-300">${node.metaText}</span>
+                            <button type="button" onclick="openStageTracker('${node.stageId}'); event.stopPropagation();" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-white transition-colors hover:brightness-110" style="background-color:${node.accent}">
+                                Открыть дни →
+                            </button>
+                        </div>
+                    `;
+                } else if (node.type === 'leaf') {
+                    el.className = 'node-drag-zone canvas-node absolute rounded-xl bg-[#1e293b]/95 backdrop-blur-md border p-3 cursor-grab active:cursor-grabbing';
+                    el.innerHTML = `
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${node.badge}</span>
+                            <span class="font-mono text-xs font-bold" style="color:${node.accent}">${node.percent.toFixed(0)}%</span>
+                        </div>
+                        <div class="text-xs font-bold text-white leading-snug">${node.title}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">${node.subtitle}</div>
+                        <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden my-2">
+                            <div class="h-full rounded-full" style="width: ${node.percent}%; background-color: ${node.accent}"></div>
+                        </div>
+                        <div class="text-[10px] font-mono text-slate-300">${node.metaText}</div>
+                    `;
+                } else {
+                    el.className = 'node-drag-zone canvas-node absolute rounded-xl bg-[#1e293b]/95 border p-2.5 cursor-grab active:cursor-grabbing';
+                    el.innerHTML = `
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-bold text-white">${node.title}</span>
+                            <span class="font-mono text-[11px] font-bold" style="color:${node.accent}">${node.percent.toFixed(0)}%</span>
+                        </div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">${node.subtitle}</div>
+                        <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden mt-1.5">
+                            <div class="h-full rounded-full" style="width: ${node.percent}%; background-color: ${node.accent}"></div>
+                        </div>
+                    `;
+                }
+
+                nodesLayer.appendChild(el);
+            });
+
+            requestAnimationFrame(() => drawCanvasEdges(nodes, edges));
+        }
+
+        function drawCanvasEdges(nodes, edges) {
+            const svg = document.getElementById('canvasSvgEdges');
+            if (!svg) return;
+            svg.innerHTML = '';
+
+            edges.forEach(edge => {
+                const fromNode = nodes.find(n => n.id === edge.from);
+                const toNode = nodes.find(n => n.id === edge.to);
+                if (!fromNode || !toNode) return;
+
+                const fromEl = document.getElementById(`cnode_${fromNode.id}`);
+                const toEl = document.getElementById(`cnode_${toNode.id}`);
+
+                const fw = fromEl ? fromEl.offsetWidth : fromNode.width;
+                const fh = fromEl ? fromEl.offsetHeight : 120;
+                const tw = toEl ? toEl.offsetWidth : toNode.width;
+
+                const sx = fromNode.x + fw / 2;
+                const sy = fromNode.y + fh;
+                const ex = toNode.x + tw / 2;
+                const ey = toNode.y;
+
+                const deltaY = Math.max(Math.abs(ey - sy) * 0.5, 45);
+                const d = `M ${sx} ${sy} C ${sx} ${sy + deltaY}, ${ex} ${ey - deltaY}, ${ex} ${ey}`;
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', d);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', edge.color);
+                path.setAttribute('stroke-width', edge.active ? '2.6' : '1.8');
+                path.setAttribute('stroke-opacity', edge.active ? '0.88' : '0.35');
+                if (edge.active) {
+                    path.setAttribute('class', 'edge-flowing');
+                }
+                svg.appendChild(path);
+
+                [{ x: sx, y: sy }, { x: ex, y: ey }].forEach(pt => {
+                    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    c.setAttribute('cx', pt.x);
+                    c.setAttribute('cy', pt.y);
+                    c.setAttribute('r', '3.5');
+                    c.setAttribute('fill', '#0b1120');
+                    c.setAttribute('stroke', edge.color);
+                    c.setAttribute('stroke-width', '2');
+                    svg.appendChild(c);
+                });
+            });
+        }
+
+        /**
+         * =========================================================================
+         * 4. ВКЛАДКА 2: КАЛЕНДАРЬ ПЛАНА (АДАПТАЦИЯ ПОД СМАРТФОНЫ 1..168 ДНЕЙ)
+         * =========================================================================
+         */
+        function renderCalendarView(timelineCtx) {
+            const allDays = buildAllPlanDays(timelineCtx);
+            const startInput = document.getElementById('planStartDateInput');
+            if (startInput) {
+                startInput.value = appState.startDate;
+            }
+
+            const firstDay = allDays[0];
+            const lastDay = allDays[allDays.length - 1];
+            const rangeSummary = document.getElementById('planDateRangeSummary');
+            if (rangeSummary && firstDay && lastDay) {
+                rangeSummary.textContent = `${firstDay.humanDate} ${firstDay.dateObj.getFullYear()} — ${lastDay.humanDate} ${lastDay.dateObj.getFullYear()} (168 дн.)`;
+            }
+
+            const legendEl = document.getElementById('calendarStagesLegend');
+            if (legendEl) {
+                legendEl.innerHTML = STAGES_CONFIG.map(s => `
+                    <span class="flex items-center gap-1.5 text-slate-300">
+                        <span class="w-3 h-1.5 rounded-full" style="background-color: ${s.accentColor}"></span>
+                        <span>Эт.${s.number}: ${s.name}</span>
+                    </span>
+                `).join('');
+            }
+
+            const planDayByIso = {};
+            allDays.forEach(pd => {
+                planDayByIso[pd.isoDate] = pd;
+            });
+
+            const monthsMap = new Map();
+            allDays.forEach(pd => {
+                const y = pd.dateObj.getFullYear();
+                const m = pd.dateObj.getMonth();
+                const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+                if (!monthsMap.has(key)) {
+                    monthsMap.set(key, { year: y, month: m, key });
+                }
+            });
+
+            const todayPlanDay = allDays.find(d => d.isToday) || allDays[timelineCtx.currentGlobalDay - 1] || allDays[0];
+            const currentFilterMonthKey = todayPlanDay
+                ? `${todayPlanDay.dateObj.getFullYear()}-${String(todayPlanDay.dateObj.getMonth() + 1).padStart(2, '0')}`
+                : '';
+
+            const gridEl = document.getElementById('calendarMonthsGrid');
+            gridEl.innerHTML = '';
+
+            let renderedMonthsCount = 0;
+
+            monthsMap.forEach(({ year, month, key }) => {
+                if (appState.calendarMonthFilter === 'current' && key !== currentFilterMonthKey) {
+                    return;
+                }
+                renderedMonthsCount++;
+
+                const firstOfMonth = new Date(year, month, 1);
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const startWeekday = (firstOfMonth.getDay() + 6) % 7;
+
+                let planDaysInThisMonth = 0;
+                let closedDaysInThisMonth = 0;
+                for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+                    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                    if (planDayByIso[iso]) {
+                        planDaysInThisMonth++;
+                        if (planDayByIso[iso].isClosed) closedDaysInThisMonth++;
+                    }
+                }
+
+                const monthCard = document.createElement('div');
+                monthCard.className = 'rounded-2xl bg-[#1e293b]/75 border border-slate-700/80 p-2.5 sm:p-4 shadow-xl flex flex-col gap-2.5';
+
+                let cellsHtml = '';
+
+                for (let empty = 0; empty < startWeekday; empty++) {
+                    cellsHtml += `<div class="min-h-[82px] sm:min-h-[86px] rounded-xl bg-slate-950/35 border border-slate-900/60"></div>`;
+                }
+
+                for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+                    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                    const pd = planDayByIso[iso];
+
+                    if (!pd) {
+                        cellsHtml += `
+                            <div class="min-h-[82px] sm:min-h-[86px] rounded-xl bg-slate-950/50 border border-slate-900/80 p-1.5 flex flex-col justify-between opacity-35">
+                                <span class="text-[11px] font-semibold text-slate-600">${dayNum}</span>
+                                <span class="text-[9px] text-slate-700 self-center">—</span>
+                            </div>
+                        `;
+                    } else {
+                        const radius = 14.5;
+                        const circumference = 2 * Math.PI * radius;
+                        const dashOffset = circumference * (1 - pd.ratio);
+                        const isFull = pd.isClosed;
+                        const isPartial = pd.ratio > 0 && !isFull;
+
+                        let ringSvg = '';
+                        if (isFull) {
+                            ringSvg = `
+                                <svg class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 drop-shadow-[0_0_6px_rgba(16,185,129,0.5)]" viewBox="0 0 36 36">
+                                    <circle cx="18" cy="18" r="15" fill="#10b981"/>
+                                    <text x="18" y="21.8" text-anchor="middle" fill="#022c22" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="800" style="font-variant-numeric: tabular-nums;">${pd.globalDayNumber}</text>
+                                </svg>
+                            `;
+                        } else if (isPartial) {
+                            ringSvg = `
+                                <svg class="w-8 h-8 sm:w-9 sm:h-9 shrink-0" viewBox="0 0 36 36">
+                                    <circle cx="18" cy="18" r="${radius}" fill="none" stroke="#334155" stroke-width="3"/>
+                                    <circle cx="18" cy="18" r="${radius}" fill="none" stroke="#38bdf8" stroke-width="3"
+                                        stroke-dasharray="${circumference.toFixed(2)}"
+                                        stroke-dashoffset="${dashOffset.toFixed(2)}"
+                                        stroke-linecap="round"
+                                        transform="rotate(-90 18 18)"/>
+                                    <text x="18" y="21.8" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" style="font-variant-numeric: tabular-nums;">${pd.globalDayNumber}</text>
+                                </svg>
+                            `;
+                        } else {
+                            ringSvg = `
+                                <svg class="w-8 h-8 sm:w-9 sm:h-9 shrink-0" viewBox="0 0 36 36">
+                                    <circle cx="18" cy="18" r="${radius}" fill="none" stroke="#475569" stroke-width="2.5"/>
+                                    <text x="18" y="21.8" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" style="font-variant-numeric: tabular-nums;">${pd.globalDayNumber}</text>
+                                </svg>
+                            `;
+                        }
+
+                        const cellBorderClass = isFull
+                            ? 'bg-emerald-950/35 border-emerald-500/60 hover:border-emerald-400'
+                            : isPartial
+                                ? 'bg-sky-950/25 border-sky-500/45 hover:border-sky-400'
+                                : 'bg-slate-900/90 border-slate-800 hover:border-slate-600';
+
+                        cellsHtml += `
+                            <button type="button"
+                                onclick="navigateFromCalendarToDay('${pd.stage.id}', ${pd.globalDayNumber})"
+                                title="День плана №${pd.globalDayNumber} (${pd.humanDate}) • ${pd.stage.fullTitle}"
+                                class="group relative min-h-[82px] sm:min-h-[86px] rounded-xl border ${cellBorderClass} px-1 py-1.5 flex flex-col items-center justify-between transition-all active:scale-95 hover:-translate-y-0.5 hover:shadow-lg overflow-hidden ${pd.isToday ? 'ring-2 ring-amber-400 bg-amber-500/10' : ''}">
+                                
+                                <!-- Верхняя цветная полоска этапа -->
+                                <span class="absolute top-0 left-0 right-0 h-1" style="background-color: ${pd.stage.accentColor}"></span>
+
+                                <!-- Верхняя строка: число месяца (и индикатор «Сегодня») -->
+                                <div class="w-full flex items-center justify-between px-0.5 pt-0.5 leading-none">
+                                    <span class="text-[10px] sm:text-[11px] font-bold ${pd.isToday ? 'text-amber-300' : isFull ? 'text-emerald-300' : 'text-slate-400'}">
+                                        ${dayNum}
+                                    </span>
+                                    ${pd.isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>' : ''}
+                                </div>
+
+                                <!-- Центр: крупный номер дня плана (1..168) внутри кругового SVG-индикатора -->
+                                <div class="my-0.5 flex items-center justify-center">
+                                    ${ringSvg}
+                                </div>
+
+                                <!-- Низ: иконка типа дня (🏋️ / 🚴 / 🥗) -->
+                                <div class="text-[11px] leading-none opacity-95">
+                                    ${pd.typeMeta.icon}
+                                </div>
+                            </button>
+                        `;
+                    }
+                }
+
+                monthCard.innerHTML = `
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-700/70">
+                        <h3 class="text-sm font-extrabold text-white">${MONTHS_RU[month]} ${year}</h3>
+                        <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${
+                            closedDaysInThisMonth === planDaysInThisMonth && planDaysInThisMonth > 0
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-slate-900 text-slate-300'
+                        }">
+                            ${closedDaysInThisMonth} / ${planDaysInThisMonth} дн.
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <span>Пн</span>
+                        <span>Вт</span>
+                        <span>Ср</span>
+                        <span>Чт</span>
+                        <span>Пт</span>
+                        <span class="text-slate-300">Сб</span>
+                        <span class="text-slate-300">Вс</span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+                        ${cellsHtml}
+                    </div>
+                `;
+
+                gridEl.appendChild(monthCard);
+            });
+
+            if (renderedMonthsCount === 0) {
+                gridEl.innerHTML = `
+                    <div class="col-span-full rounded-2xl bg-[#1e293b] border border-slate-700 p-8 text-center text-sm text-slate-400">
+                        Нет отображаемых месяцев. Нажмите «Все месяцы».
+                    </div>
+                `;
+            }
+        }
+
+        function navigateFromCalendarToDay(stageId, globalDayNumber) {
+            appState.activeStageId = stageId;
+            if (appState.dayFilter !== 'all') {
+                appState.dayFilter = 'all';
+            }
+            setViewMode('tracker');
+
+            requestAnimationFrame(() => {
+                const targetEl = document.getElementById(`tracker_global_day_${globalDayNumber}`);
+                if (targetEl) {
+                    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    targetEl.classList.remove('day-card-highlight');
+                    void targetEl.offsetWidth;
+                    targetEl.classList.add('day-card-highlight');
+                    setTimeout(() => {
+                        targetEl.classList.remove('day-card-highlight');
+                    }, 2600);
+                }
+            });
+        }
+
+        function jumpToTodayInTracker() {
+            const timelineCtx = getCalendarTimelineContext();
+            const allDays = buildAllPlanDays(timelineCtx);
+            const targetDay = allDays.find(d => d.isToday) || allDays[timelineCtx.currentGlobalDay - 1] || allDays[0];
+            if (targetDay) {
+                navigateFromCalendarToDay(targetDay.stage.id, targetDay.globalDayNumber);
+            }
+        }
+
+        function handleStartDateChange(newIsoDate) {
+            if (!newIsoDate) return;
+            appState.startDate = newIsoDate;
+            const timelineCtx = getCalendarTimelineContext();
+            appState.activeStageId = timelineCtx.currentStage.id;
+            saveState();
+            renderAll();
+            showToast(`Дата старта обновлена • Текущий: ${timelineCtx.currentStage.fullTitle}`);
+        }
+
+        function setCalendarMonthFilter(filter) {
+            appState.calendarMonthFilter = filter;
+            saveState();
+
+            const btnAll = document.getElementById('btnCalFilterAll');
+            const btnCur = document.getElementById('btnCalFilterCurrent');
+            if (filter === 'all') {
+                btnAll.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white';
+                btnCur.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white';
+            } else {
+                btnCur.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white';
+                btnAll.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white';
+            }
+
+            renderCalendarView(getCalendarTimelineContext());
+        }
+
+        /**
+         * =========================================================================
+         * 5. ВКЛАДКА 3: ТРЕКЕР ДНЕЙ (ГИБКАЯ СМЕНА ТИПА ДНЯ И ОБМЕН В НЕДЕЛЕ)
+         * =========================================================================
+         */
+        function renderAll() {
+            const timelineCtx = getCalendarTimelineContext();
+            if (!appState.activeStageId) {
+                appState.activeStageId = timelineCtx.currentStage.id;
+            }
+            const stats = computeFullStatistics();
+            renderHud(stats, timelineCtx);
+            renderCanvas(stats, timelineCtx);
+            renderCalendarView(timelineCtx);
+            renderTracker(stats, timelineCtx);
+        }
+
+        function renderHud(stats, timelineCtx) {
+            document.getElementById('hudTotalPercent').textContent = `${stats.totalQuestPercent.toFixed(2)}%`;
+            document.getElementById('hudTotalBar').style.width = `${stats.totalQuestPercent}%`;
+            document.getElementById('hudClosedDays').textContent = stats.totalClosedDays;
+
+            const currentStage = timelineCtx.currentStage;
+            const badge = document.getElementById('hudCurrentStageBadge');
+            badge.textContent = `Текущий: Этап ${currentStage.number} (${currentStage.name})`;
+            badge.style.borderColor = `${currentStage.accentColor}66`;
+            badge.style.color = currentStage.accentColor;
+            badge.style.backgroundColor = `${currentStage.accentColor}22`;
+
+            const dayInfoEl = document.getElementById('hudCurrentDayInfo');
+            if (timelineCtx.timelinePhase === 'before') {
+                dayInfoEl.textContent = `Старт ${formatHumanDate(parseLocalDate(appState.startDate))}`;
+            } else if (timelineCtx.timelinePhase === 'after') {
+                dayInfoEl.textContent = 'Финиш 24 нед.';
+            } else {
+                dayInfoEl.textContent = `День ${timelineCtx.currentGlobalDay} (Нед. ${timelineCtx.currentWeek})`;
+            }
+        }
+
+        function renderTracker(stats, timelineCtx) {
+            const allDays = buildAllPlanDays(timelineCtx);
+            const tabsContainer = document.getElementById('stageTabsContainer');
+            tabsContainer.innerHTML = '';
+
+            STAGES_CONFIG.forEach(stage => {
+                const stStat = stats.stagesStats[stage.id];
+                const status = timelineCtx.stageStatuses[stage.id];
+                const isSelected = appState.activeStageId === stage.id;
+                const isComplete = stStat.stagePercent >= 100;
+
+                let statusPill = '';
+                if (status === 'current') {
+                    statusPill = `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-400 text-slate-950">Текущий</span>`;
+                } else if (status === 'past') {
+                    statusPill = `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-800 text-slate-400">Прошедший</span>`;
+                } else {
+                    statusPill = `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-900 text-slate-500">Будущий</span>`;
+                }
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    appState.activeStageId = stage.id;
+                    openSwapMenuForGlobalDay = null;
+                    saveState();
+                    renderTracker(computeFullStatistics(), getCalendarTimelineContext());
+                };
+
+                btn.className = `text-left p-3 rounded-2xl border transition-all flex flex-col justify-between gap-2 ${
+                    isSelected
+                        ? 'bg-[#1e293b] shadow-lg'
+                        : 'bg-[#1e293b]/55 border-slate-800 hover:border-slate-700'
+                }`;
+                if (isSelected) {
+                    btn.style.borderColor = stage.accentColor;
+                }
+
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider" style="color: ${isSelected ? stage.accentColor : '#94a3b8'}">
+                            Этап ${stage.number} • ${stage.weeksLabel}
+                        </span>
+                        ${statusPill}
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-sm font-bold text-white truncate">${stage.name}</span>
+                        <span class="font-mono text-sm font-extrabold ${isComplete ? 'text-emerald-400' : 'text-white'}">
+                            ${stStat.stagePercent.toFixed(1)}%
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                        <span>Закрыто: ${stStat.closedDays}/${stStat.totalDays} дн.</span>
+                        <span>Вклад: ${stStat.stageWeightPercent.toFixed(2)}%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-300" style="width: ${stStat.stagePercent}%; background-color: ${isComplete ? '#10b981' : stage.accentColor}"></div>
+                    </div>
+                `;
+                tabsContainer.appendChild(btn);
+            });
+
+            const activeStage = STAGES_CONFIG.find(s => s.id === appState.activeStageId) || timelineCtx.currentStage;
+            const activeStatus = timelineCtx.stageStatuses[activeStage.id];
+            const stStat = stats.stagesStats[activeStage.id];
+            const taskWeightRest = stStat.dayWeightPercent / 2;
+            const taskWeightWorkout = stStat.dayWeightPercent / 3;
+
+            let stageStatusBannerBadge = '';
+            if (activeStatus === 'current') {
+                stageStatusBannerBadge = `<span class="px-2.5 py-0.5 text-xs font-extrabold rounded-lg bg-amber-400 text-slate-950">📍 Текущий этап по календарю</span>`;
+            } else if (activeStatus === 'past') {
+                stageStatusBannerBadge = `<span class="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Прошедший этап (можно дозакрыть пропуски)</span>`;
+            } else {
+                stageStatusBannerBadge = `<span class="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-slate-900 text-slate-400 border border-slate-800">Будущий этап</span>`;
+            }
+
+            const banner = document.getElementById('stageMathBanner');
+            banner.innerHTML = `
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-700/70">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            ${stageStatusBannerBadge}
+                            <span class="px-2.5 py-0.5 text-xs font-bold rounded-lg border ${activeStage.badgeClass}">
+                                ${activeStage.weeksLabel} (${stStat.totalDays} дней)
+                            </span>
+                            <span class="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                Гибкий график: типы дней можно менять и обменивать
+                            </span>
+                        </div>
+                        <h2 class="text-xl font-extrabold text-white">${activeStage.fullTitle}</h2>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-4 bg-slate-900/90 px-4 py-3 rounded-xl border border-slate-800">
+                        <div>
+                            <div class="text-[11px] text-slate-400">Прогресс этапа</div>
+                            <div class="text-xl font-mono font-extrabold text-emerald-400">${stStat.stagePercent.toFixed(2)}%</div>
+                        </div>
+                        <div class="w-px h-8 bg-slate-800"></div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Закрыто дней</div>
+                            <div class="text-xl font-mono font-extrabold text-white">${stStat.closedDays} <span class="text-xs text-slate-400 font-normal">/ ${stStat.totalDays}</span></div>
+                        </div>
+                        <div class="w-px h-8 bg-slate-800"></div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Вклад в цель</div>
+                            <div class="text-xl font-mono font-extrabold text-blue-400">+${stStat.questContribution.toFixed(2)}%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Формула весов и фильтр дней -->
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-3.5 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
+                        <div class="px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-2">
+                            <span class="text-slate-400">Вес 1 дня этапа:</span>
+                            <span class="font-mono font-bold text-emerald-400">+${stStat.dayWeightPercent.toFixed(2)}%</span>
+                        </div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-2">
+                            <span class="text-slate-400">День отдыха (1/2 дня):</span>
+                            <span class="font-mono font-bold text-amber-300">+${taskWeightRest.toFixed(2)}%</span>
+                        </div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-2">
+                            <span class="text-slate-400">Трен. день (1/3 дня):</span>
+                            <span class="font-mono font-bold text-sky-300">+${taskWeightWorkout.toFixed(2)}%</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 self-start">
+                        <button type="button" onclick="setDayFilter('all')" class="px-2.5 py-1.5 rounded-lg font-semibold transition-colors ${appState.dayFilter === 'all' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}">
+                            Все дни
+                        </button>
+                        <button type="button" onclick="setDayFilter('open')" class="px-2.5 py-1.5 rounded-lg font-semibold transition-colors ${appState.dayFilter === 'open' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}">
+                            Незакрытые
+                        </button>
+                        <button type="button" onclick="setDayFilter('workouts')" class="px-2.5 py-1.5 rounded-lg font-semibold transition-colors ${appState.dayFilter === 'workouts' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-white'}">
+                            С тренировками
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            const weeksContainer = document.getElementById('stageWeeksContainer');
+            weeksContainer.innerHTML = '';
+
+            const stagePlanDays = allDays.filter(d => d.stage.id === activeStage.id);
+            let totalVisibleDays = 0;
+
+            for (let w = 0; w < activeStage.weeksCount; w++) {
+                const globalWeekNumber = activeStage.startWeek + w;
+                const weekAllSevenDays = stagePlanDays.slice(w * 7, w * 7 + 7);
+
+                let closedInWeek = 0;
+                let strengthDoneWeek = 0, strengthTotalWeek = 0;
+                let cardioDoneWeek = 0, cardioTotalWeek = 0;
+                const matchingDays = [];
+
+                weekAllSevenDays.forEach(pd => {
+                    if (pd.isClosed) closedInWeek++;
+                    if (pd.effectiveType === 'strength') {
+                        strengthTotalWeek++;
+                        if (pd.tasks.some(t => t.type === 'strength' && appState.completedTasks[t.id])) {
+                            strengthDoneWeek++;
+                        }
+                    }
+                    if (pd.effectiveType === 'cardio') {
+                        cardioTotalWeek++;
+                        if (pd.tasks.some(t => t.type === 'cardio' && appState.completedTasks[t.id])) {
+                            cardioDoneWeek++;
+                        }
+                    }
+
+                    if (appState.dayFilter === 'open' && pd.isClosed) return;
+                    if (appState.dayFilter === 'workouts' && pd.effectiveType === 'rest') return;
+
+                    matchingDays.push(pd);
+                });
+
+                if (matchingDays.length === 0) continue;
+                totalVisibleDays += matchingDays.length;
+
+                const isCurrentWeek = timelineCtx.timelinePhase === 'active' && timelineCtx.currentWeek === globalWeekNumber;
+
+                const weekCard = document.createElement('section');
+                weekCard.className = `rounded-2xl bg-[#1e293b]/50 border p-3.5 sm:p-4 space-y-3.5 shadow-lg ${
+                    isCurrentWeek ? 'border-amber-400/55' : 'border-slate-800'
+                }`;
+
+                const firstWeekDate = weekAllSevenDays[0].humanDate;
+                const lastWeekDate = weekAllSevenDays[6].humanDate;
+
+                weekCard.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-white">
+                                Неделя ${globalWeekNumber} из 24
+                            </span>
+                            ${isCurrentWeek ? '<span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 border border-amber-400/35 text-[11px] font-bold">Текущая неделя</span>' : ''}
+                            <span class="text-xs font-mono text-slate-400">
+                                ${firstWeekDate} — ${lastWeekDate}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5 text-xs font-mono">
+                            <span class="text-orange-300">🏋️ Силовых: <b>${strengthDoneWeek}/${strengthTotalWeek}</b></span>
+                            <span class="text-sky-300">🚴 Кардио: <b>${cardioDoneWeek}/${cardioTotalWeek}</b></span>
+                            <span class="${closedInWeek === 7 ? 'text-emerald-400 font-bold' : 'text-slate-300'}">
+                                Дней: ${closedInWeek}/7
+                            </span>
+                        </div>
+                    </div>
+                `;
+
+                const daysGrid = document.createElement('div');
+                daysGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3';
+
+                matchingDays.forEach(pd => {
+                    const dayCompletionPercent = Math.round(pd.ratio * 100);
+                    const singleTaskStageGain = stStat.dayWeightPercent / pd.tasks.length;
+                    const isSwapPopoverOpen = openSwapMenuForGlobalDay === pd.globalDayNumber;
+
+                    const dayEl = document.createElement('div');
+                    dayEl.id = `tracker_global_day_${pd.globalDayNumber}`;
+                    dayEl.className = `relative rounded-xl p-3 border transition-all flex flex-col justify-between gap-2.5 ${
+                        pd.isToday
+                            ? 'bg-amber-950/20 border-amber-400 ring-1 ring-amber-400/60 shadow-lg shadow-amber-500/10'
+                            : pd.isClosed
+                                ? 'bg-emerald-950/25 border-emerald-500/60 shadow-md shadow-emerald-500/5'
+                                : 'bg-[#1e293b]/90 border-slate-700/80 hover:border-slate-600'
+                    }`;
+
+                    // Варианты других дней этой же недели для обмена типами
+                    const otherWeekDays = weekAllSevenDays.filter(od => od.globalDayNumber !== pd.globalDayNumber);
+
+                    dayEl.innerHTML = `
+                        <div>
+                            <!-- Верхняя строка: День недели, номер дня плана, Сегодня / % -->
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-extrabold ${pd.isToday ? 'text-amber-300' : pd.isClosed ? 'text-emerald-400' : 'text-white'}">${pd.weekdayLabel.short}</span>
+                                    <span class="text-[11px] font-mono font-bold text-slate-300">День ${pd.globalDayNumber}</span>
+                                </div>
+                                ${pd.isToday
+                                    ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-extrabold uppercase">Сегодня</span>'
+                                    : `<span class="text-[10px] font-mono font-bold ${pd.isClosed ? 'text-emerald-400' : 'text-slate-400'}">${pd.isClosed ? '100% ✓' : `${dayCompletionPercent}%`}</span>`
+                                }
+                            </div>
+
+                            <!-- Дата и вес дня -->
+                            <div class="flex items-center justify-between gap-1 mb-2 text-[10px] font-mono text-slate-400">
+                                <span>📅 ${pd.humanDate}${pd.isOverridden ? ' • изм.' : ''}</span>
+                                <span>+${stStat.dayWeightPercent.toFixed(2)}%</span>
+                            </div>
+
+                            <!-- Переключатель типа дня (Силовая / Кардио / Отдых) -->
+                            <div class="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-slate-950/80 border border-slate-800 mb-1.5">
+                                ${['strength', 'cardio', 'rest'].map(typeKey => {
+                                    const m = DAY_TYPE_META[typeKey];
+                                    const active = pd.effectiveType === typeKey;
+                                    let activeBtnStyle = 'text-slate-400 hover:text-white';
+                                    if (active && typeKey === 'strength') activeBtnStyle = 'bg-orange-500/25 text-orange-200 border border-orange-500/40 font-bold';
+                                    if (active && typeKey === 'cardio') activeBtnStyle = 'bg-sky-500/25 text-sky-200 border border-sky-500/40 font-bold';
+                                    if (active && typeKey === 'rest') activeBtnStyle = 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/35 font-bold';
+                                    return `
+                                        <button type="button"
+                                            onclick="setSpecificDayType(${pd.globalDayNumber}, '${typeKey}')"
+                                            title="Установить тип дня: ${m.shortLabel}"
+                                            class="py-1 px-1 rounded-md text-[10px] transition-all flex items-center justify-center gap-0.5 ${activeBtnStyle}">
+                                            <span>${m.icon}</span>
+                                            <span class="truncate">${m.shortLabel}</span>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+
+                            <!-- Кнопка быстрого обмена типом с другим днём недели -->
+                            <div class="relative mb-2.5">
+                                <button type="button"
+                                    onclick="toggleSwapPopover(${pd.globalDayNumber}); event.stopPropagation();"
+                                    class="w-full py-1 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-[10px] font-semibold text-slate-300 hover:text-white flex items-center justify-between transition-colors">
+                                    <span>⇄ Обменять день в неделе</span>
+                                    <span class="text-slate-500">${isSwapPopoverOpen ? '▲' : '▼'}</span>
+                                </button>
+
+                                ${isSwapPopoverOpen ? `
+                                    <div onclick="event.stopPropagation()" class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl bg-[#0f172a] border border-slate-600 p-2 shadow-2xl space-y-1">
+                                        <div class="text-[10px] font-bold text-slate-400 px-1 pb-1 border-b border-slate-800">
+                                            Поменять «${pd.typeMeta.shortLabel}» с:
+                                        </div>
+                                        ${otherWeekDays.map(od => `
+                                            <button type="button"
+                                                onclick="swapDayTypesInWeek(${pd.globalDayNumber}, ${od.globalDayNumber})"
+                                                class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 text-[11px] flex items-center justify-between gap-1 text-slate-200 transition-colors">
+                                                <span><b>${od.weekdayLabel.short}</b> (${od.humanDate})</span>
+                                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
+                                                    ${od.typeMeta.icon} ${od.typeMeta.shortLabel}
+                                                </span>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- Мини-прогрессбар дня -->
+                            <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden mb-2.5">
+                                <div class="h-full rounded-full transition-all duration-200 ${pd.isClosed ? 'bg-emerald-400' : pd.isToday ? 'bg-amber-400' : 'bg-blue-400'}" style="width: ${dayCompletionPercent}%"></div>
+                            </div>
+
+                            <!-- Чекбоксы задач дня -->
+                            <div class="space-y-2">
+                                ${pd.tasks.map(t => {
+                                    const checked = !!appState.completedTasks[t.id];
+                                    return `
+                                        <label class="flex items-start gap-2 cursor-pointer group">
+                                            <input type="checkbox" class="task-check mt-0.5" ${checked ? 'checked' : ''} onchange="toggleSingleTask('${t.id}', ${singleTaskStageGain})">
+                                            <div class="flex-1 min-w-0">
+                                                <div class="text-[11px] leading-snug transition-colors ${checked ? 'line-through text-slate-500' : 'text-slate-200 group-hover:text-white'}">
+                                                    ${t.label}
+                                                </div>
+                                                <div class="text-[9px] font-mono text-slate-500">+${singleTaskStageGain.toFixed(2)}% этапа</div>
+                                            </div>
+                                        </label>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Кнопка быстрого закрытия / сброса дня -->
+                        <button type="button" onclick="toggleWholeDay(${pd.globalDayNumber}, '${activeStage.id}')" class="w-full mt-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors ${
+                            pd.isClosed
+                                ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/35'
+                                : 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800'
+                        }">
+                            ${pd.isClosed ? 'День закрыт ✓ (Сбросить)' : 'Закрыть день'}
+                        </button>
+                    `;
+
+                    daysGrid.appendChild(dayEl);
+                });
+
+                weekCard.appendChild(daysGrid);
+                weeksContainer.appendChild(weekCard);
+            }
+
+            if (totalVisibleDays === 0) {
+                weeksContainer.innerHTML = `
+                    <div class="rounded-2xl bg-[#1e293b]/70 border border-slate-800 p-8 text-center text-sm text-slate-400">
+                        Нет дней, подходящих под выбранный фильтр. Переключите фильтр на «Все дни».
+                    </div>
+                `;
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 6. ДЕЙСТВИЯ ПОЛЬЗОВАТЕЛЯ: ТИПЫ ДНЕЙ, ОБМЕН В НЕДЕЛЕ, ЭКСПОРТ/ИМПОРТ
+         * =========================================================================
+         */
+        function setSpecificDayType(globalDayNumber, newType) {
+            const currentType = getEffectiveDayType(globalDayNumber);
+            if (currentType === newType) return;
+
+            const defaultType = DEFAULT_DAY_TYPE_BY_WEEKDAY[(globalDayNumber - 1) % 7];
+            if (newType === defaultType) {
+                delete appState.dayTypeOverrides[globalDayNumber];
+            } else {
+                appState.dayTypeOverrides[globalDayNumber] = newType;
+            }
+
+            // Если переключили на отдых, очищаем отметки тренировок для этого дня
+            if (newType === 'rest') {
+                delete appState.completedTasks[`gd${globalDayNumber}_strength`];
+                delete appState.completedTasks[`gd${globalDayNumber}_cardio`];
+            } else if (newType === 'strength') {
+                delete appState.completedTasks[`gd${globalDayNumber}_cardio`];
+            } else if (newType === 'cardio') {
+                delete appState.completedTasks[`gd${globalDayNumber}_strength`];
+            }
+
+            openSwapMenuForGlobalDay = null;
+            saveState();
+            renderAll();
+            showToast(`День ${globalDayNumber}: установлен тип «${DAY_TYPE_META[newType].shortLabel}»`);
+        }
+
+        function toggleSwapPopover(globalDayNumber) {
+            if (openSwapMenuForGlobalDay === globalDayNumber) {
+                openSwapMenuForGlobalDay = null;
+            } else {
+                openSwapMenuForGlobalDay = globalDayNumber;
+            }
+            renderTracker(computeFullStatistics(), getCalendarTimelineContext());
+        }
+
+        /**
+         * Меняет типы двух дней в рамках одной недели местами (вместе со статусом выполнения тренировки)
+         */
+        function swapDayTypesInWeek(dayA, dayB) {
+            const typeA = getEffectiveDayType(dayA);
+            const typeB = getEffectiveDayType(dayB);
+
+            const workoutDoneA = !!appState.completedTasks[`gd${dayA}_${typeA}`];
+            const workoutDoneB = !!appState.completedTasks[`gd${dayB}_${typeB}`];
+
+            // Очищаем старые тренировочные отметки обоих дней
+            delete appState.completedTasks[`gd${dayA}_strength`];
+            delete appState.completedTasks[`gd${dayA}_cardio`];
+            delete appState.completedTasks[`gd${dayB}_strength`];
+            delete appState.completedTasks[`gd${dayB}_cardio`];
+
+            // Записываем новые типы с учётом дефолтных
+            const defaultA = DEFAULT_DAY_TYPE_BY_WEEKDAY[(dayA - 1) % 7];
+            const defaultB = DEFAULT_DAY_TYPE_BY_WEEKDAY[(dayB - 1) % 7];
+
+            if (typeB === defaultA) delete appState.dayTypeOverrides[dayA];
+            else appState.dayTypeOverrides[dayA] = typeB;
+
+            if (typeA === defaultB) delete appState.dayTypeOverrides[dayB];
+            else appState.dayTypeOverrides[dayB] = typeA;
+
+            // Переносим отметки выполнения тренировок вслед за типом дня
+            if (workoutDoneB && (typeB === 'strength' || typeB === 'cardio')) {
+                appState.completedTasks[`gd${dayA}_${typeB}`] = true;
+            }
+            if (workoutDoneA && (typeA === 'strength' || typeA === 'cardio')) {
+                appState.completedTasks[`gd${dayB}_${typeA}`] = true;
+            }
+
+            openSwapMenuForGlobalDay = null;
+            saveState();
+            renderAll();
+            showToast(`⇄ Обменяли День ${dayA} и День ${dayB}`);
+        }
+
+        function toggleSingleTask(taskId, gainPercent) {
+            if (appState.completedTasks[taskId]) {
+                delete appState.completedTasks[taskId];
+            } else {
+                appState.completedTasks[taskId] = true;
+                showToast(`+${gainPercent.toFixed(2)}% к прогрессу этапа!`);
+            }
+            saveState();
+            renderAll();
+        }
+
+        function toggleWholeDay(globalDayNumber, stageId) {
+            const stage = STAGES_CONFIG.find(s => s.id === stageId);
+            if (!stage) return;
+
+            const tasks = getTasksForGlobalDay(globalDayNumber);
+            const allDone = tasks.every(t => !!appState.completedTasks[t.id]);
+
+            if (allDone) {
+                tasks.forEach(t => delete appState.completedTasks[t.id]);
+            } else {
+                tasks.forEach(t => { appState.completedTasks[t.id] = true; });
+                const dayWeight = 100 / stage.daysCount;
+                showToast(`День ${globalDayNumber} закрыт на 100%! (+${dayWeight.toFixed(2)}% этапа)`);
+            }
+
+            saveState();
+            renderAll();
+        }
+
+        function setDayFilter(filter) {
+            appState.dayFilter = filter;
+            openSwapMenuForGlobalDay = null;
+            saveState();
+            renderTracker(computeFullStatistics(), getCalendarTimelineContext());
+        }
+
+        function openStageTracker(stageId) {
+            appState.activeStageId = stageId;
+            openSwapMenuForGlobalDay = null;
+            setViewMode('tracker');
+        }
+
+        function setViewMode(mode) {
+            appState.viewMode = mode;
+            openSwapMenuForGlobalDay = null;
+            saveState();
+
+            const canvasContainer = document.getElementById('canvasModeContainer');
+            const calendarContainer = document.getElementById('calendarModeContainer');
+            const trackerContainer = document.getElementById('trackerModeContainer');
+
+            const btnCanvas = document.getElementById('btnViewCanvas');
+            const btnCalendar = document.getElementById('btnViewCalendar');
+            const btnTracker = document.getElementById('btnViewTracker');
+
+            const inactiveClass = 'flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-400 hover:text-white';
+            const activeClass = 'flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-blue-600 text-white shadow-sm';
+
+            canvasContainer.classList.add('hidden');
+            calendarContainer.classList.add('hidden');
+            trackerContainer.classList.add('hidden');
+
+            btnCanvas.className = inactiveClass;
+            btnCalendar.className = inactiveClass;
+            btnTracker.className = inactiveClass;
+
+            if (mode === 'canvas') {
+                canvasContainer.classList.remove('hidden');
+                btnCanvas.className = activeClass;
+            } else if (mode === 'calendar') {
+                calendarContainer.classList.remove('hidden');
+                btnCalendar.className = activeClass;
+            } else {
+                trackerContainer.classList.remove('hidden');
+                btnTracker.className = activeClass;
+            }
+
+            renderAll();
+        }
+
+        /**
+         * =========================================================================
+         * 7. ЭКСПОРТ И ИМПОРТ БЭКАПА (.JSON)
+         * =========================================================================
+         */
+        function exportBackupJson() {
+            try {
+                const nowIso = formatIsoDate(new Date());
+                const payload = {
+                    app: 'SixpackObsidianQuest',
+                    version: APP_VERSION,
+                    exportedAt: new Date().toISOString(),
+                    startDate: appState.startDate,
+                    completedTasks: appState.completedTasks,
+                    dayTypeOverrides: appState.dayTypeOverrides,
+                    nodePositions: appState.nodePositions,
+                    activeStageId: appState.activeStageId
+                };
+
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `sixpack_quest_backup_${nowIso}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showToast(`⬇ Бэкап сохранён: sixpack_quest_backup_${nowIso}.json`);
+            } catch (err) {
+                console.error('Ошибка экспорта:', err);
+                showToast('Не удалось сформировать файл бэкапа');
+            }
+        }
+
+        function triggerImportFile() {
+            const input = document.getElementById('importBackupInput');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        }
+
+        function handleImportBackupFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || typeof parsed !== 'object' || typeof parsed.completedTasks !== 'object') {
+                        showToast('Ошибка: неверный формат файла бэкапа');
+                        return;
+                    }
+
+                    appState.startDate = typeof parsed.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.startDate)
+                        ? parsed.startDate
+                        : appState.startDate;
+                    appState.completedTasks = parsed.completedTasks || {};
+                    appState.dayTypeOverrides = (parsed.dayTypeOverrides && typeof parsed.dayTypeOverrides === 'object')
+                        ? parsed.dayTypeOverrides
+                        : {};
+                    appState.nodePositions = (parsed.nodePositions && typeof parsed.nodePositions === 'object')
+                        ? parsed.nodePositions
+                        : {};
+                    if (parsed.activeStageId && STAGES_CONFIG.some(s => s.id === parsed.activeStageId)) {
+                        appState.activeStageId = parsed.activeStageId;
+                    }
+
+                    saveState();
+                    renderAll();
+                    fitCanvasToScreen();
+                    showToast('⬆ Прогресс успешно восстановлен из бэкапа!');
+                } catch (err) {
+                    console.error('Ошибка чтения JSON:', err);
+                    showToast('Ошибка: файл повреждён или не является JSON');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * =========================================================================
+         * 8. УПРАВЛЕНИЕ ХОЛСТОМ (ПАНОРАМИРОВАНИЕ, ЗУМ, ПЕРЕТАСКИВАНИЕ УЗЛОВ)
+         * =========================================================================
+         */
+        function setupCanvasControls() {
+            const viewport = document.getElementById('canvasModeContainer');
+
+            viewport.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                const nodeEl = e.target.closest('.node-drag-zone');
+                if (nodeEl) {
+                    const nodeId = nodeEl.id.replace('cnode_', '');
+                    draggingNodeId = nodeId;
+                    const curLeft = parseFloat(nodeEl.style.left) || 0;
+                    const curTop = parseFloat(nodeEl.style.top) || 0;
+                    dragNodeOffset.x = (e.clientX - camera.x) / camera.scale - curLeft;
+                    dragNodeOffset.y = (e.clientY - camera.y) / camera.scale - curTop;
+                    e.stopPropagation();
+                    return;
+                }
+
+                isPanning = true;
+                panStart.x = e.clientX - camera.x;
+                panStart.y = e.clientY - camera.y;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (draggingNodeId) {
+                    const newX = Math.round((e.clientX - camera.x) / camera.scale - dragNodeOffset.x);
+                    const newY = Math.round((e.clientY - camera.y) / camera.scale - dragNodeOffset.y);
+                    appState.nodePositions[draggingNodeId] = { x: newX, y: newY };
+
+                    const el = document.getElementById(`cnode_${draggingNodeId}`);
+                    if (el) {
+                        el.style.left = `${newX}px`;
+                        el.style.top = `${newY}px`;
+                    }
+                    const { nodes, edges } = buildCanvasGraph(computeFullStatistics(), getCalendarTimelineContext());
+                    drawCanvasEdges(nodes, edges);
+                    return;
+                }
+
+                if (isPanning) {
+                    camera.x = e.clientX - panStart.x;
+                    camera.y = e.clientY - panStart.y;
+                    updateCameraTransform();
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (draggingNodeId) {
+                    draggingNodeId = null;
+                    saveState();
+                }
+                isPanning = false;
+            });
+
+            viewport.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.07 : -0.07;
+                const rect = viewport.getBoundingClientRect();
+                zoomAt(delta, e.clientX - rect.left, e.clientY - rect.top);
+            }, { passive: false });
+
+            viewport.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1 || e.target.closest('button')) return;
+                const touch = e.touches[0];
+                const nodeEl = touch.target.closest('.node-drag-zone');
+                if (nodeEl) {
+                    draggingNodeId = nodeEl.id.replace('cnode_', '');
+                    const curLeft = parseFloat(nodeEl.style.left) || 0;
+                    const curTop = parseFloat(nodeEl.style.top) || 0;
+                    dragNodeOffset.x = (touch.clientX - camera.x) / camera.scale - curLeft;
+                    dragNodeOffset.y = (touch.clientY - camera.y) / camera.scale - curTop;
+                    return;
+                }
+                isPanning = true;
+                panStart.x = touch.clientX - camera.x;
+                panStart.y = touch.clientY - camera.y;
+            }, { passive: true });
+
+            viewport.addEventListener('touchmove', (e) => {
+                if (e.touches.length !== 1) return;
+                const touch = e.touches[0];
+                if (draggingNodeId) {
+                    const newX = Math.round((touch.clientX - camera.x) / camera.scale - dragNodeOffset.x);
+                    const newY = Math.round((touch.clientY - camera.y) / camera.scale - dragNodeOffset.y);
+                    appState.nodePositions[draggingNodeId] = { x: newX, y: newY };
+                    const el = document.getElementById(`cnode_${draggingNodeId}`);
+                    if (el) {
+                        el.style.left = `${newX}px`;
+                        el.style.top = `${newY}px`;
+                    }
+                    const { nodes, edges } = buildCanvasGraph(computeFullStatistics(), getCalendarTimelineContext());
+                    drawCanvasEdges(nodes, edges);
+                    return;
+                }
+                if (isPanning) {
+                    camera.x = touch.clientX - panStart.x;
+                    camera.y = touch.clientY - panStart.y;
+                    updateCameraTransform();
+                }
+            }, { passive: true });
+
+            viewport.addEventListener('touchend', () => {
+                if (draggingNodeId) {
+                    draggingNodeId = null;
+                    saveState();
+                }
+                isPanning = false;
+            });
+
+            // Закрытие поповера обмена при клике вне него
+            document.addEventListener('click', () => {
+                if (openSwapMenuForGlobalDay !== null) {
+                    openSwapMenuForGlobalDay = null;
+                    renderTracker(computeFullStatistics(), getCalendarTimelineContext());
+                }
+            });
+        }
+
+        function updateCameraTransform() {
+            const world = document.getElementById('canvasWorld');
+            const viewport = document.getElementById('canvasModeContainer');
+            world.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
+            viewport.style.backgroundPosition = `${camera.x}px ${camera.y}px`;
+            document.getElementById('zoomLabel').textContent = `${Math.round(camera.scale * 100)}%`;
+        }
+
+        function zoomAt(delta, originX, originY) {
+            const nextScale = Math.min(Math.max(camera.scale + delta, 0.28), 1.5);
+            const ratio = nextScale / camera.scale;
+            camera.x = originX - (originX - camera.x) * ratio;
+            camera.y = originY - (originY - camera.y) * ratio;
+            camera.scale = nextScale;
+            updateCameraTransform();
+        }
+
+        function changeZoom(delta) {
+            const vp = document.getElementById('canvasModeContainer');
+            zoomAt(delta, vp.clientWidth / 2, vp.clientHeight / 2);
+        }
+
+        function fitCanvasToScreen() {
+            const vp = document.getElementById('canvasModeContainer');
+            const vw = vp.clientWidth || window.innerWidth;
+            const vh = vp.clientHeight || (window.innerHeight - 60);
+
+            const contentW = 2850;
+            const contentH = 1040;
+
+            camera.scale = Math.max(Math.min((vw * 0.94) / contentW, (vh * 0.88) / contentH, 0.85), 0.34);
+            camera.x = (vw - contentW * camera.scale) / 2 - 40 * camera.scale;
+            camera.y = Math.max((vh - contentH * camera.scale) / 2, 16);
+            updateCameraTransform();
+        }
+
+        /**
+         * =========================================================================
+         * 9. СОХРАНЕНИЕ В LOCALSTORAGE, СБРОС И УВЕДОМЛЕНИЯ
+         * =========================================================================
+         */
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = {
+                        startDate: parsed.startDate || getNearestMondayIso(),
+                        completedTasks: parsed.completedTasks || {},
+                        dayTypeOverrides: parsed.dayTypeOverrides || {},
+                        nodePositions: parsed.nodePositions || {},
+                        activeStageId: parsed.activeStageId || null,
+                        viewMode: parsed.viewMode || 'canvas',
+                        dayFilter: parsed.dayFilter || 'all',
+                        calendarMonthFilter: parsed.calendarMonthFilter || 'all'
+                    };
+                }
+            } catch (e) {
+                console.warn('Ошибка чтения localStorage:', e);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.warn('Ошибка записи localStorage:', e);
+            }
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('resetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('resetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function executeFullReset() {
+            const timelineCtx = getCalendarTimelineContext();
+            appState = {
+                startDate: appState.startDate || getNearestMondayIso(),
+                completedTasks: {},
+                dayTypeOverrides: {},
+                nodePositions: {},
+                activeStageId: timelineCtx.currentStage.id,
+                viewMode: appState.viewMode,
+                dayFilter: 'all',
+                calendarMonthFilter: 'all'
+            };
+            openSwapMenuForGlobalDay = null;
+            saveState();
+            renderAll();
+            fitCanvasToScreen();
+            closeResetModal();
+            showToast('Прогресс сброшен к 0.00%');
+        }
+
+        function showToast(text) {
+            const box = document.getElementById('toastBox');
+            const item = document.createElement('div');
+            item.className = 'toast-item px-4 py-2 rounded-full bg-slate-900/95 border border-emerald-500/40 text-xs font-semibold text-white shadow-2xl backdrop-blur-md';
+            item.textContent = text;
+            box.appendChild(item);
+            setTimeout(() => {
+                item.style.opacity = '0';
+                item.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => item.remove(), 260);
+            }, 2200);
+        }
+
+        window.onload = function () {
+            loadState();
+            const timelineCtx = getCalendarTimelineContext();
+            if (!appState.activeStageId) {
+                appState.activeStageId = timelineCtx.currentStage.id;
+            }
+
+            setupCanvasControls();
+            setCalendarMonthFilter(appState.calendarMonthFilter || 'all');
+            setViewMode(appState.viewMode || 'canvas');
+            fitCanvasToScreen();
+        };
+    </script>
+</body>
+</html>
