@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Кубики пресса 💪 — Визуальный трекер 24 недель (v1.2.0)</title>
+    <title>Кубики пресса 💪 — Трекер 24 недель (v1.5.1)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,10 +82,10 @@
         .task-check {
             appearance: none;
             -webkit-appearance: none;
-            width: 18px;
-            height: 18px;
-            min-width: 18px;
-            border-radius: 5px;
+            width: 19px;
+            height: 19px;
+            min-width: 19px;
+            border-radius: 6px;
             border: 1.5px solid #475569;
             background: #0f172a;
             cursor: pointer;
@@ -102,16 +102,16 @@
         .task-check:checked::after {
             content: '';
             position: absolute;
-            left: 5px;
+            left: 5.5px;
             top: 2px;
-            width: 5px;
-            height: 9px;
+            width: 5.5px;
+            height: 10px;
             border: solid #022c22;
-            border-width: 0 2.2px 2.2px 0;
+            border-width: 0 2.3px 2.3px 0;
             transform: rotate(45deg);
         }
 
-        /* Пульсирующая подсветка карточки дня при переходе из календаря */
+        /* Пульсирующая подсветка карточки дня при переходе */
         @keyframes highlightDayPulse {
             0% {
                 box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.85), 0 0 24px rgba(16, 185, 129, 0.45);
@@ -147,75 +147,82 @@
             cursor: pointer;
         }
     </style>
-<link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#0f172a">
+
+    <!-- Настройки PWA (манифест и полноэкранный режим для Android и iOS) -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden font-sans antialiased select-none">
 
     <!-- ===================================================================== -->
-    <!-- ВЕРХНЯЯ ПАНЕЛЬ (HEADER / HUD)                                         -->
+    <!-- РАЗГРУЖЕННАЯ КОМПАКТНАЯ ШАПКА (HEADER / HUD)                          -->
     <!-- ===================================================================== -->
-    <header class="z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#0f172a]/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
-        <!-- Левая часть: Название, версия v1.2.0 и текущий этап -->
-        <div class="flex items-center gap-2.5">
-            <div class="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-blue-500 text-slate-950 text-lg font-extrabold shadow-md shadow-emerald-500/20">
-                💪
-            </div>
-            <div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">Кубики пресса 💪</h1>
-                    <span class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-slate-800 text-slate-300 border border-slate-700">
-                        v1.2.0
-                    </span>
-                    <span id="hudCurrentStageBadge" class="px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                        Текущий: Этап 1
-                    </span>
+    <header class="z-30 bg-[#0f172a]/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+        <div class="max-w-7xl mx-auto px-3 sm:px-5 pt-2.5 pb-2 space-y-2">
+            <!-- Верхняя строка: Бренд + ключевые метрики + кнопка ⚙️ Меню -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="flex items-center justify-center w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-emerald-400 to-blue-500 text-slate-950 text-lg font-extrabold shadow-md shadow-emerald-500/20">
+                        💪
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-sm sm:text-base font-bold text-white tracking-tight truncate">Кубики пресса 💪</h1>
+                            <span class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+                                v1.5.1
+                            </span>
+                            <span id="hudCurrentStageBadge" class="hidden sm:inline-flex px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 shrink-0">
+                                Этап 1 (Расплата)
+                            </span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
+                            <span id="hudCurrentStageShort" class="sm:hidden font-semibold text-blue-300">Эт.1</span>
+                            <span class="sm:hidden">•</span>
+                            <span>Закрыто: <span id="hudClosedDays" class="font-mono font-bold text-emerald-400">0</span>/168</span>
+                            <span>•</span>
+                            <button type="button" onclick="setViewMode('achievements')" class="font-mono font-bold text-amber-400 hover:text-amber-300 transition-colors">
+                                🏆 <span id="hudAchievementsCount">0</span>/31
+                            </button>
+                        </div>
+                    </div>
                 </div>
-                <p class="text-[11px] text-slate-400">
-                    Закрыто: <span id="hudClosedDays" class="font-mono font-bold text-emerald-400">0</span> / 168 дн. • <span id="hudCurrentDayInfo" class="font-mono text-slate-300">День 1</span>
-                </p>
-            </div>
-        </div>
 
-        <!-- Центр: Общий прогресс-бар в процентах -->
-        <div class="order-3 xl:order-2 w-full xl:w-auto xl:flex-1 max-w-md min-w-[200px]">
-            <div class="flex justify-between items-center text-xs mb-1">
-                <span class="text-slate-300 font-medium">Общий прогресс (24 недели)</span>
-                <span id="hudTotalPercent" class="font-mono font-bold text-emerald-400 text-sm">0.00%</span>
+                <!-- Правая кнопка ⚙️ Меню -->
+                <button id="btnOpenSettingsMenu" type="button" onclick="openSettingsDrawer()"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700/80 hover:border-slate-600 text-xs font-semibold shadow-sm transition-all active:scale-95 shrink-0">
+                    <span>⚙️</span>
+                    <span>Меню</span>
+                </button>
             </div>
-            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-800 shadow-inner">
-                <div id="hudTotalBar" class="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-400 transition-all duration-300 ease-out" style="width: 0%"></div>
-            </div>
-        </div>
 
-        <!-- Правая часть: Вкладки, Экспорт/Импорт бэкапа и Сброс -->
-        <div class="order-2 xl:order-3 flex flex-wrap items-center gap-1.5">
-            <!-- Переключатель 3 основных вкладок -->
-            <nav class="flex p-1 rounded-xl bg-slate-900 border border-slate-800">
-                <button id="btnViewCanvas" type="button" onclick="setViewMode('canvas')" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-blue-600 text-white shadow-sm">
-                    <span>Карта связей</span>
+            <!-- 3 главные рабочие вкладки на всю ширину для удобного нажатия -->
+            <nav id="mainNavTabs" class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-900/95 border border-slate-800">
+                <button id="btnViewCalendar" type="button" onclick="setViewMode('calendar')"
+                    class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-blue-600 text-white shadow-sm">
+                    <span>📅</span>
+                    <span>Календарь</span>
                 </button>
-                <button id="btnViewCalendar" type="button" onclick="setViewMode('calendar')" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-400 hover:text-white">
-                    <span>Календарь плана</span>
+                <button id="btnViewTracker" type="button" onclick="setViewMode('tracker')"
+                    class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    <span>✅</span>
+                    <span>Трекер</span>
                 </button>
-                <button id="btnViewTracker" type="button" onclick="setViewMode('tracker')" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-400 hover:text-white">
-                    <span>Трекер дней</span>
+                <button id="btnViewAchievements" type="button" onclick="setViewMode('achievements')"
+                    class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    <span>🏆</span>
+                    <span>Ачивки</span>
                 </button>
             </nav>
 
-            <!-- Кнопки Экспорта / Импорта / Сброса -->
-            <div class="flex items-center gap-1">
-                <button type="button" onclick="exportBackupJson()" title="Скачать резервную копию прогресса (.json)" class="px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 hover:text-emerald-300 border border-slate-800 hover:border-emerald-500/40 text-[11px] font-semibold transition-colors">
-                    ⬇ <span class="hidden md:inline">Экспорт бэкапа</span><span class="md:hidden">Бэкап</span>
-                </button>
-                <button type="button" onclick="triggerImportFile()" title="Загрузить прогресс из файла (.json)" class="px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-sky-400 hover:text-sky-300 border border-slate-800 hover:border-sky-500/40 text-[11px] font-semibold transition-colors">
-                    ⬆ <span class="hidden md:inline">Импорт бэкапа</span><span class="md:hidden">Импорт</span>
-                </button>
-                <input id="importBackupInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportBackupFile(event)">
-
-                <button type="button" onclick="openResetModal()" title="Сбросить весь прогресс" class="px-2 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 border border-slate-800 hover:border-rose-500/40 text-[11px] font-semibold transition-colors">
-                    Сброс
-                </button>
+            <!-- Единая компактная полоса общего прогресса за 24 недели -->
+            <div class="flex items-center gap-2.5">
+                <span class="text-[11px] text-slate-400 font-medium whitespace-nowrap">Прогресс 24 нед.</span>
+                <div class="flex-1 h-2 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-800 shadow-inner">
+                    <div id="hudTotalBar" class="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-400 transition-all duration-300 ease-out" style="width: 0%"></div>
+                </div>
+                <span id="hudTotalPercent" class="font-mono font-extrabold text-emerald-400 text-xs sm:text-sm min-w-[54px] text-right">0.00%</span>
             </div>
         </div>
     </header>
@@ -226,9 +233,147 @@
     <main class="relative flex-1 w-full h-full overflow-hidden">
 
         <!-- ================================================================= -->
-        <!-- ВКЛАДКА 1: КАРТА СВЯЗЕЙ (OBSIDIAN CANVAS)                         -->
+        <!-- ВКЛАДКА 1 (ПО УМОЛЧАНИЮ): КАЛЕНДАРЬ ПЛАНА (1..168 ДНЕЙ)             -->
         <!-- ================================================================= -->
-        <div id="canvasModeContainer" class="relative w-full h-full obsidian-grid cursor-grab active:cursor-grabbing overflow-hidden">
+        <div id="calendarModeContainer" class="w-full h-full overflow-y-auto bg-[#0f172a]">
+            <div class="max-w-7xl mx-auto px-2.5 sm:px-6 py-3.5 sm:py-5 space-y-3.5 sm:space-y-4 pb-24">
+
+                <!-- Панель быстрого перехода («← Вчера», «📍 Сегодня») и фильтра месяцев -->
+                <div class="rounded-2xl bg-[#1e293b]/85 border border-slate-700/80 p-3 sm:p-4 shadow-xl flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="jumpToYesterdayInTracker()"
+                            title="Открыть карточку вчерашнего дня в трекере (удобно утром для закрытия дневника)"
+                            class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-500/35 hover:border-sky-400 transition-all active:scale-95 flex items-center gap-1.5">
+                            <span>← Вчера</span>
+                        </button>
+                        <button type="button" onclick="jumpToTodaySmart('calendar')"
+                            title="Вернуться к текущему месяцу и подсветить сегодняшний день"
+                            class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/45 transition-all active:scale-95 flex items-center gap-1.5">
+                            <span>📍 Сегодня</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                        <button id="btnCalFilterAll" type="button" onclick="setCalendarMonthFilter('all')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white">
+                            Все месяцы
+                        </button>
+                        <button id="btnCalFilterCurrent" type="button" onclick="setCalendarMonthFilter('current')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white">
+                            Текущий
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Компактная легенда кружков и этапов -->
+                <div class="rounded-2xl bg-[#1e293b]/50 border border-slate-800/90 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-[11px] sm:text-xs">
+                    <div class="flex flex-wrap items-center gap-3 text-slate-300">
+                        <div class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#475569" stroke-width="3"/>
+                            </svg>
+                            <span class="text-slate-400">План</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#334155" stroke-width="3"/>
+                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="91.1" stroke-dashoffset="45.5" stroke-linecap="round" transform="rotate(-90 18 18)"/>
+                            </svg>
+                            <span class="text-sky-300">Частично</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="15" fill="#10b981"/>
+                            </svg>
+                            <span class="text-emerald-400 font-semibold">100%</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="14.5" fill="rgba(244,63,94,0.25)" stroke="#f43f5e" stroke-width="2.5"/>
+                            </svg>
+                            <span class="text-rose-300 font-semibold">Переел (+ккал)</span>
+                        </div>
+                    </div>
+
+                    <div id="calendarStagesLegend" class="flex flex-wrap items-center gap-2 text-[11px]"></div>
+                </div>
+
+                <!-- Сетка месяцев -->
+                <div id="calendarMonthsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
+
+                <!-- Сводка 5 этапов (Недели 1–3, 4–6, 7–14, 15–21, 22–24) для быстрого перехода -->
+                <div class="space-y-2.5 pt-2">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Этапы цикла (24 недели)</h3>
+                        <span class="text-[11px] text-slate-500">Нажмите на этап, чтобы открыть его дни</span>
+                    </div>
+                    <div id="calendarStagesSummaryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- ВКЛАДКА 2: ТРЕКЕР ДНЕЙ (ПО ЭТАПАМ И НЕДЕЛЯМ + ОБМЕН ДНЕЙ)         -->
+        <!-- ================================================================= -->
+        <div id="trackerModeContainer" class="hidden w-full h-full overflow-y-auto bg-[#0f172a]">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3.5 sm:py-5 space-y-4 sm:space-y-5 pb-24">
+
+                <!-- Быстрая панель навигации по дням в трекере: «← Вчера» и «Сегодня» -->
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#1e293b]/80 border border-slate-700/80 px-3.5 py-2.5 shadow-md">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="jumpToYesterdayInTracker()"
+                            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-500/35 hover:border-sky-400 transition-all active:scale-95">
+                            ← Вчера
+                        </button>
+                        <button type="button" onclick="jumpToTodaySmart('tracker')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/45 transition-all active:scale-95">
+                            📍 Сегодня
+                        </button>
+                    </div>
+                    <span id="trackerTodayHint" class="text-[11px] font-mono text-slate-400"></span>
+                </div>
+
+                <!-- Вкладки выбора этапа (1..5) со статусами по дате -->
+                <div id="stageTabsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+
+                <!-- Информационная плашка математики выбранного этапа и фильтры -->
+                <div id="stageMathBanner" class="rounded-2xl bg-[#1e293b]/80 border border-slate-700/80 p-4 sm:p-5 shadow-xl"></div>
+
+                <!-- Сетка недель и дней выбранного этапа -->
+                <div id="stageWeeksContainer" class="space-y-6"></div>
+
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- ВКЛАДКА 3: АЧИВКИ (РУЧНОЕ ЗАПОЛНЕНИЕ, ОТ ПРОСТЫХ К СЛОЖНЫМ)       -->
+        <!-- ================================================================= -->
+        <div id="achievementsModeContainer" class="hidden w-full h-full overflow-y-auto bg-[#0f172a]">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-5 pb-24">
+
+                <!-- Верхняя карточка прогресса ачивок и фильтры -->
+                <div id="achievementsHeaderBanner" class="rounded-2xl bg-[#1e293b]/85 border border-slate-700/80 p-4 sm:p-5 shadow-xl space-y-4"></div>
+
+                <!-- Сетка карточек ачивок -->
+                <div id="achievementsGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- ТЕХНИЧЕСКИЙ ЭКРАН (ИЗ МЕНЮ): КАРТА СВЯЗЕЙ (OBSIDIAN CANVAS)        -->
+        <!-- ================================================================= -->
+        <div id="canvasModeContainer" class="hidden relative w-full h-full obsidian-grid cursor-grab active:cursor-grabbing overflow-hidden">
+            <!-- Верхняя плашка возврата в календарь -->
+            <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <button type="button" onclick="setViewMode('calendar')"
+                    class="pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1e293b]/95 hover:bg-slate-800 text-white border border-slate-600/80 text-xs font-bold shadow-xl backdrop-blur-md transition-all active:scale-95">
+                    <span>← Назад в календарь</span>
+                </button>
+                <span class="pointer-events-auto px-3 py-1.5 rounded-xl bg-[#1e293b]/90 border border-slate-700/80 text-[11px] font-semibold text-slate-300 backdrop-blur-md">
+                    🗺️ Архитектура 5 этапов (3+3+8+7+3 нед.)
+                </span>
+            </div>
+
             <div id="canvasWorld" class="absolute top-0 left-0 origin-top-left will-change-transform" style="width: 3400px; height: 2000px;">
                 <svg id="canvasSvgEdges" class="absolute inset-0 w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg"></svg>
                 <div id="canvasNodesLayer" class="absolute inset-0 w-full h-full"></div>
@@ -258,97 +403,88 @@
             </div>
         </div>
 
-        <!-- ================================================================= -->
-        <!-- ВКЛАДКА 2: КАЛЕНДАРЬ ПЛАНА (АДАПТИВНЫЙ ПОД СМАРТФОНЫ 1..168)       -->
-        <!-- ================================================================= -->
-        <div id="calendarModeContainer" class="hidden w-full h-full overflow-y-auto bg-[#0f172a]">
-            <div class="max-w-7xl mx-auto px-2.5 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 pb-24">
-
-                <!-- Панель управления календарём -->
-                <div class="rounded-2xl bg-[#1e293b]/80 border border-slate-700/80 p-3.5 sm:p-5 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-                    <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                        <label for="planStartDateInput" class="text-xs font-semibold text-slate-200 flex items-center gap-2">
-                            <span>📅 Старт плана:</span>
-                            <input id="planStartDateInput" type="date" onchange="handleStartDateChange(this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono font-bold text-white focus:outline-none focus:border-blue-500">
-                        </label>
-                        <span id="planDateRangeSummary" class="text-[11px] sm:text-xs text-slate-400 font-mono">
-                            168 дней (24 недели)
-                        </span>
-                    </div>
-
-                    <!-- Легенда круговых индикаторов -->
-                    <div class="flex flex-wrap items-center gap-3 text-[11px] sm:text-xs text-slate-300">
-                        <div class="flex items-center gap-1.5">
-                            <svg class="w-5 h-5" viewBox="0 0 36 36">
-                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#475569" stroke-width="3"/>
-                                <text x="18" y="21.5" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono" font-weight="700">12</text>
-                            </svg>
-                            <span class="text-slate-400">0%</span>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <svg class="w-5 h-5" viewBox="0 0 36 36">
-                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#334155" stroke-width="3"/>
-                                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="91.1" stroke-dashoffset="45.5" stroke-linecap="round" transform="rotate(-90 18 18)"/>
-                                <text x="18" y="21.5" text-anchor="middle" fill="#7dd3fc" font-size="10" font-family="JetBrains Mono" font-weight="700">48</text>
-                            </svg>
-                            <span class="text-sky-300">Частично</span>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <svg class="w-5 h-5" viewBox="0 0 36 36">
-                                <circle cx="18" cy="18" r="15" fill="#10b981"/>
-                                <text x="18" y="21.5" text-anchor="middle" fill="#022c22" font-size="10" font-family="JetBrains Mono" font-weight="800">168</text>
-                            </svg>
-                            <span class="text-emerald-400 font-semibold">100%</span>
-                        </div>
-                    </div>
-
-                    <!-- Кнопка перехода к сегодня и фильтр месяцев -->
-                    <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
-                        <button type="button" onclick="jumpToTodayInTracker()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 transition-colors">
-                            📍 Перейти к сегодня
-                        </button>
-                        <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
-                            <button id="btnCalFilterAll" type="button" onclick="setCalendarMonthFilter('all')" class="px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white">
-                                Все месяцы
-                            </button>
-                            <button id="btnCalFilterCurrent" type="button" onclick="setCalendarMonthFilter('current')" class="px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white">
-                                Текущий
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Легенда цветов этапов в календаре -->
-                <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
-                    <div id="calendarStagesLegend" class="flex flex-wrap items-center gap-2.5 sm:gap-3"></div>
-                    <span class="text-slate-400 text-[11px] sm:text-xs">💡 В кружке — день плана (1–168). Клик открывает день в трекере</span>
-                </div>
-
-                <!-- Сетка месяцев -->
-                <div id="calendarMonthsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
-
-            </div>
-        </div>
-
-        <!-- ================================================================= -->
-        <!-- ВКЛАДКА 3: ТРЕКЕР ДНЕЙ (ПО ЭТАПАМ И НЕДЕЛЯМ + ОБМЕН ДНЕЙ)         -->
-        <!-- ================================================================= -->
-        <div id="trackerModeContainer" class="hidden w-full h-full overflow-y-auto bg-[#0f172a]">
-            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-5 pb-24">
-
-                <!-- Вкладки выбора этапа (1..5) со статусами по дате -->
-                <div id="stageTabsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
-
-                <!-- Информационная плашка математики выбранного этапа и фильтры -->
-                <div id="stageMathBanner" class="rounded-2xl bg-[#1e293b]/80 border border-slate-700/80 p-4 sm:p-5 shadow-xl"></div>
-
-                <!-- Сетка недель и дней выбранного этапа -->
-                <div id="stageWeeksContainer" class="space-y-6"></div>
-
-            </div>
-        </div>
-
     </main>
+
+    <!-- ===================================================================== -->
+    <!-- ВЫДВИЖНАЯ ПАНЕЛЬ / МОДАЛЬНОЕ ОКНО «⚙️ МЕНЮ»                           -->
+    <!-- ===================================================================== -->
+    <div id="settingsDrawerModal" onclick="closeSettingsDrawer()" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+        <div onclick="event.stopPropagation()" class="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#1e293b] border-t sm:border border-slate-700 p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <!-- Заголовок меню -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/80">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-base">⚙️</span>
+                    <div>
+                        <h3 class="text-base font-extrabold text-white">Меню и настройки</h3>
+                        <p class="text-[11px] text-slate-400">Кубики пресса 💪 • Версия v1.5.1</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeSettingsDrawer()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-sm font-bold transition-colors">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 1. Технический раздел: Карта связей -->
+            <div class="space-y-2">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Визуализация плана</div>
+                <button type="button" onclick="openCanvasFromMenu()"
+                    class="w-full p-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/50 text-left flex items-center justify-between gap-3 transition-all group">
+                    <div class="flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-xl">🗺️</span>
+                        <div>
+                            <div class="text-sm font-bold text-white group-hover:text-blue-300 transition-colors">Карта связей (5 этапов)</div>
+                            <div class="text-[11px] text-slate-400">Схема недель 1–3, 4–6, 7–14, 15–21, 22–24</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 group-hover:text-white font-bold">→</span>
+                </button>
+            </div>
+
+            <!-- 2. Дата старта 24-недельного плана -->
+            <div class="space-y-2">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Параметры цикла</div>
+                <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="menuStartDateInput" class="text-xs font-semibold text-slate-200">
+                            📅 Дата старта плана:
+                        </label>
+                        <input id="menuStartDateInput" type="date" onchange="handleStartDateChange(this.value)"
+                            class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono font-bold text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div id="menuDateRangeSummary" class="text-[11px] font-mono text-slate-400">
+                        24 недели (168 дней)
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Резервное копирование (.json) -->
+            <div class="space-y-2">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Резервные копии данных</div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="exportBackupJson()"
+                        class="p-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-bold flex flex-col items-center justify-center gap-1 transition-colors">
+                        <span class="text-base">⬇</span>
+                        <span>Экспорт (.json)</span>
+                    </button>
+                    <button type="button" onclick="triggerImportFile()"
+                        class="p-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold flex flex-col items-center justify-center gap-1 transition-colors">
+                        <span class="text-base">⬆</span>
+                        <span>Импорт (.json)</span>
+                    </button>
+                </div>
+                <input id="importBackupInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportBackupFile(event)">
+            </div>
+
+            <!-- 4. Опасная зона: полный сброс -->
+            <div class="pt-2 border-t border-slate-700/70">
+                <button type="button" onclick="closeSettingsDrawer(); openResetModal();"
+                    class="w-full py-2.5 px-3 rounded-xl bg-rose-950/40 hover:bg-rose-950/70 text-rose-300 hover:text-rose-200 border border-rose-500/35 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                    <span>🔄</span>
+                    <span>Сбросить весь прогресс</span>
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- ===================================================================== -->
     <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ СБРОСА ПРОГРЕССА                         -->
@@ -364,7 +500,7 @@
                 <h3 class="text-base font-bold text-white">Сбросить весь прогресс?</h3>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed mb-5">
-                Все выполненные задачи во всех 168 днях, пользовательские замены типов дней и позиции карточек на карте вернутся к исходному состоянию (0.00%).
+                Все выполненные задачи во всех 168 днях, отметки превышения калорий, открытые ачивки, пользовательские замены типов дней и позиции карточек на карте вернутся к исходному состоянию (0.00%).
             </p>
             <div class="flex justify-end gap-2.5">
                 <button type="button" onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors">
@@ -383,13 +519,14 @@
     <script>
         /**
          * =========================================================================
-         * 1. КОНФИГУРАЦИЯ 5 ЭТАПОВ И РАСПИСАНИЯ (24 НЕДЕЛИ = 168 ДНЕЙ) — v1.2.0
+         * 1. ТОЧНАЯ КОНФИГУРАЦИЯ 5 ЭТАПОВ (3 + 3 + 8 + 7 + 3 НЕДЕЛИ = 168 ДНЕЙ)
          * =========================================================================
          */
-        const APP_VERSION = 'v1.2.0';
+        const APP_VERSION = 'v1.5.1';
         const TOTAL_QUEST_WEEKS = 24;
         const TOTAL_QUEST_DAYS = 168;
-        const STORAGE_KEY = 'sixpack_quest_v1_2';
+        const STORAGE_KEY = 'sixpack_quest_v1_5_1';
+        const DEFAULT_START_DATE = '2026-12-07';
 
         const STAGES_CONFIG = [
             {
@@ -459,6 +596,93 @@
             }
         ];
 
+        /**
+         * Категории и список из 31 достижения, отсортированные строго от 1 до 10
+         * уровня сложности с чередованием категорий (без повторов подряд).
+         */
+        const ACHIEVEMENT_CATEGORIES = {
+            weight: { key: 'weight', label: 'Вес', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+            body: { key: 'body', label: 'Объёмы и одежда', badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
+            relief: { key: 'relief', label: 'Рельеф', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+            fitness: { key: 'fitness', label: 'Физика и дисциплина', badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/30' },
+            social: { key: 'social', label: 'Социум и самоощущение', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' }
+        };
+
+        const ACHIEVEMENTS_LIST = [
+            { id: 'ach_01', order: 1, title: 'Первая тренировка пресса и планка 1 минуту', category: 'fitness', difficulty: 1, icon: '⏱️' },
+            { id: 'ach_02', order: 2, title: 'Достичь веса 82 кг', category: 'weight', difficulty: 2, icon: '⚖️' },
+            { id: 'ach_03', order: 3, title: 'Первая неделя в дефиците калорий без срывов', category: 'fitness', difficulty: 2, icon: '🔥' },
+            { id: 'ach_04', order: 4, title: 'Минус первый сантиметр в талии', category: 'body', difficulty: 2, icon: '📏' },
+            { id: 'ach_05', order: 5, title: 'Заметить, что живот перестал выпирать в расслабленном состоянии', category: 'relief', difficulty: 4, icon: '🪞' },
+            { id: 'ach_06', order: 6, title: '30 дней подряд с записью питания и активности', category: 'fitness', difficulty: 4, icon: '📅' },
+            { id: 'ach_07', order: 7, title: 'Талия меньше 90 см', category: 'body', difficulty: 4, icon: '📐' },
+            { id: 'ach_08', order: 8, title: 'Вес меньше 80 кг', category: 'weight', difficulty: 5, icon: '🎯' },
+            { id: 'ach_09', order: 9, title: 'Увидеть вертикальную линию пресса (белую линию живота)', category: 'relief', difficulty: 5, icon: '⚡' },
+            { id: 'ach_10', order: 10, title: 'Почувствовать: «Ну, теперь более-менее»', category: 'social', difficulty: 5, icon: '😎' },
+            { id: 'ach_11', order: 11, title: 'Вес меньше 78 кг', category: 'weight', difficulty: 6, icon: '📉' },
+            { id: 'ach_12', order: 12, title: 'Талия меньше 87 см', category: 'body', difficulty: 6, icon: '👖' },
+            { id: 'ach_13', order: 13, title: 'Увидеть контур верхних кубиков при хорошем освещении', category: 'relief', difficulty: 6, icon: '💡' },
+            { id: 'ach_14', order: 14, title: 'Новогодние выходные без зажорства', category: 'fitness', difficulty: 6, icon: '🎄' },
+            { id: 'ach_15', order: 15, title: 'Услышать на массаже: «Как хорошо стал выглядеть»', category: 'social', difficulty: 6, icon: '💆' },
+            { id: 'ach_16', order: 16, title: 'Подтянуться чисто 12 раз', category: 'fitness', difficulty: 6, icon: '💪' },
+            { id: 'ach_17', order: 17, title: 'Вторая кожа (обтягивающая футболка или велоджерси, в которой не хочется втягивать живот)', category: 'body', difficulty: 7, icon: '🚴' },
+            { id: 'ach_18', order: 18, title: 'Комплимент от жены', category: 'social', difficulty: 7, icon: '❤️' },
+            { id: 'ach_19', order: 19, title: 'Услышать на работе: «Как ты похудел!»', category: 'social', difficulty: 7, icon: '💼' },
+            { id: 'ach_20', order: 20, title: 'Вес меньше 75 кг', category: 'weight', difficulty: 8, icon: '🏅' },
+            { id: 'ach_21', order: 21, title: 'Талия меньше 85 см', category: 'body', difficulty: 8, icon: '✂️' },
+            { id: 'ach_22', order: 22, title: 'Чёткие 4 кубика без втягивания живота', category: 'relief', difficulty: 8, icon: '🧱' },
+            { id: 'ach_23', order: 23, title: 'Ощутить, как легко катить на веле', category: 'fitness', difficulty: 8, icon: '🚵' },
+            { id: 'ach_24', order: 24, title: 'Услышать на массаже: «Хорошее тело»', category: 'social', difficulty: 8, icon: '✨' },
+            { id: 'ach_25', order: 25, title: 'Ощутить, что привычная одежда стала очень большой', category: 'body', difficulty: 8, icon: '👕' },
+            { id: 'ach_26', order: 26, title: 'Вены на предплечьях (чёткий венозный рисунок в спокойном состоянии)', category: 'relief', difficulty: 8, icon: '🦾' },
+            { id: 'ach_27', order: 27, title: 'Услышать от кого-то: «Как помолодел!»', category: 'social', difficulty: 8, icon: '🌟' },
+            { id: 'ach_28', order: 28, title: 'Услышать от дочки: «Папа, какой ты сильный!»', category: 'social', difficulty: 9, icon: '👧' },
+            { id: 'ach_29', order: 29, title: 'Вес меньше 73 кг', category: 'weight', difficulty: 10, icon: '👑' },
+            { id: 'ach_30', order: 30, title: 'Полный рельеф (6 кубиков) даже вечером после еды', category: 'relief', difficulty: 10, icon: '🏆' },
+            { id: 'ach_31', order: 31, title: 'Ощутить лучшую форму в жизни', category: 'fitness', difficulty: 10, icon: '🚀' }
+        ];
+
+        function getAchievementRankMeta(difficulty) {
+            if (difficulty <= 2) {
+                return {
+                    label: 'Новичок',
+                    badgeClass: 'bg-slate-800 text-slate-300 border-slate-600',
+                    iconBgClass: 'from-slate-700 to-slate-800 border-slate-600',
+                    unlockedCardClass: 'bg-slate-800/85 border-slate-500/70'
+                };
+            }
+            if (difficulty <= 4) {
+                return {
+                    label: 'Бронза',
+                    badgeClass: 'bg-amber-900/40 text-amber-300 border-amber-700/60',
+                    iconBgClass: 'from-amber-800/70 to-stone-900 border-amber-600/60',
+                    unlockedCardClass: 'bg-amber-950/25 border-amber-600/60'
+                };
+            }
+            if (difficulty <= 6) {
+                return {
+                    label: 'Серебро',
+                    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-400/40',
+                    iconBgClass: 'from-sky-800/60 to-slate-900 border-sky-400/50',
+                    unlockedCardClass: 'bg-sky-950/25 border-sky-500/60'
+                };
+            }
+            if (difficulty <= 8) {
+                return {
+                    label: 'Золото',
+                    badgeClass: 'bg-yellow-500/20 text-yellow-300 border-yellow-400/50',
+                    iconBgClass: 'from-yellow-600/45 to-amber-900/70 border-yellow-400/60',
+                    unlockedCardClass: 'bg-yellow-950/25 border-yellow-500/65 shadow-yellow-500/10'
+                };
+            }
+            return {
+                label: 'Легенда',
+                badgeClass: 'bg-gradient-to-r from-amber-500/25 to-rose-500/25 text-amber-200 border-amber-400/60',
+                iconBgClass: 'from-amber-500/50 via-rose-600/40 to-violet-900 border-amber-300/75',
+                unlockedCardClass: 'bg-gradient-to-br from-amber-950/35 via-[#1e293b] to-rose-950/25 border-amber-400/75 shadow-amber-500/15'
+            };
+        }
+
         const WEEK_DAYS_LABELS = [
             { short: 'Пн', full: 'Понедельник' },
             { short: 'Вт', full: 'Вторник' },
@@ -514,30 +738,25 @@
             'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'
         ];
 
-        /* Вычисление ближайшего понедельника от сегодняшней даты */
-        function getNearestMondayIso() {
-            const now = new Date();
-            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const day = today.getDay(); // 0=Вс, 1=Пн .. 6=Сб
-            const diffToMonday = day === 0 ? 1 : (day === 1 ? 0 : 8 - day);
-            const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diffToMonday);
-            return formatIsoDate(monday);
-        }
-
-        /* Состояние приложения */
+        /* Состояние приложения (по умолчанию открывается вкладка 'calendar') */
         let appState = {
-            startDate: getNearestMondayIso(),
-            completedTasks: {},      // { [taskId]: true }
-            dayTypeOverrides: {},    // { [globalDayNumber 1..168]: 'strength' | 'cardio' | 'rest' }
-            nodePositions: {},       // { [nodeId]: { x, y } }
-            activeStageId: null,     // Ручной или автоматический текущий этап
-            viewMode: 'canvas',
+            startDate: DEFAULT_START_DATE,
+            completedTasks: {},        // { [taskId]: true }
+            overeatData: {},           // { [globalDayNumber 1..168]: number (лишние ккал) }
+            dayTypeOverrides: {},      // { [globalDayNumber 1..168]: 'strength' | 'cardio' | 'rest' }
+            unlockedAchievements: {},  // { [achId]: 'YYYY-MM-DD' }
+            nodePositions: {},         // { [nodeId]: { x, y } }
+            activeStageId: null,       // Выбранный этап
+            viewMode: 'calendar',      // По умолчанию стартуем с Календаря
             dayFilter: 'all',
-            calendarMonthFilter: 'all'
+            calendarMonthFilter: 'all',
+            achStatusFilter: 'all',
+            achCategoryFilter: 'all'
         };
 
-        /* Открытый поповер обмена днями в трекере */
+        /* Открытый поповер обмена днями и инлайн-форма превышения калорий в трекере */
         let openSwapMenuForGlobalDay = null;
+        let openOvereatEditorForGlobalDay = null;
 
         /* Состояние камеры холста */
         let camera = { x: 40, y: 20, scale: 0.72 };
@@ -552,7 +771,7 @@
          * =========================================================================
          */
         function parseLocalDate(isoStr) {
-            const parts = (isoStr || getNearestMondayIso()).split('-').map(Number);
+            const parts = (isoStr || DEFAULT_START_DATE).split('-').map(Number);
             if (parts.length !== 3 || isNaN(parts[0])) {
                 return new Date();
             }
@@ -570,10 +789,6 @@
             return `${dateObj.getDate()} ${MONTHS_SHORT_RU[dateObj.getMonth()]}`;
         }
 
-        /**
-         * Возвращает эффективный тип дня ('strength' | 'cardio' | 'rest')
-         * с учётом пользовательских переопределений или обменов внутри недели.
-         */
         function getEffectiveDayType(globalDayNumber) {
             const override = appState.dayTypeOverrides[globalDayNumber];
             if (override && DAY_TYPE_META[override]) {
@@ -583,10 +798,6 @@
             return DEFAULT_DAY_TYPE_BY_WEEKDAY[weekdayIndex];
         }
 
-        /**
-         * Формирует задачи для конкретного дня плана (1..168)
-         * в зависимости от его эффективного типа.
-         */
         function getTasksForGlobalDay(globalDayNumber) {
             const effectiveType = getEffectiveDayType(globalDayNumber);
             const prefix = `gd${globalDayNumber}`;
@@ -623,13 +834,13 @@
         }
 
         /**
-         * Определяет текущий день (1..168) и текущий этап исключительно по сегодняшней дате
-         * относительно startDate — даже если в прошлых днях остались незакрытые задачи.
+         * Определяет текущий день (1..168), вчерашнюю дату и текущий этап по реальной дате
          */
         function getCalendarTimelineContext() {
             const start = parseLocalDate(appState.startDate);
             const now = new Date();
             const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const yesterdayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
             const startMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate());
 
             const msPerDay = 24 * 60 * 60 * 1000;
@@ -667,6 +878,7 @@
 
             return {
                 todayIso: formatIsoDate(todayMidnight),
+                yesterdayIso: formatIsoDate(yesterdayMidnight),
                 diffDays,
                 currentGlobalDay,
                 currentWeek,
@@ -676,9 +888,6 @@
             };
         }
 
-        /**
-         * Строит полный массив из 168 дней плана с датами, типами, задачами и статусом
-         */
         function buildAllPlanDays(timelineCtx) {
             const baseDate = parseLocalDate(appState.startDate);
             const allDays = [];
@@ -699,6 +908,7 @@
                     const tasks = getTasksForGlobalDay(globalDayNumber);
                     const doneCount = tasks.filter(t => !!appState.completedTasks[t.id]).length;
                     const ratio = tasks.length > 0 ? doneCount / tasks.length : 0;
+                    const overeatKcal = Number(appState.overeatData[globalDayNumber]) || 0;
 
                     allDays.push({
                         globalDayNumber,
@@ -715,11 +925,14 @@
                         isoDate,
                         humanDate: formatHumanDate(currentDate),
                         isToday: isoDate === timelineCtx.todayIso,
+                        isYesterday: isoDate === timelineCtx.yesterdayIso,
                         tasks,
                         doneCount,
                         totalTasks: tasks.length,
                         ratio,
-                        isClosed: doneCount === tasks.length
+                        isClosed: doneCount === tasks.length,
+                        overeatKcal,
+                        hasOvereat: overeatKcal > 0
                     });
 
                     globalDayCounter++;
@@ -729,9 +942,6 @@
             return allDays;
         }
 
-        /**
-         * Точный расчёт процентов по всем этапам и общей цели с учётом актуальных типов дней
-         */
         function computeFullStatistics() {
             let totalQuestPercent = 0;
             let totalClosedDays = 0;
@@ -817,7 +1027,7 @@
 
         /**
          * =========================================================================
-         * 3. ВКЛАДКА 1: КАРТА СВЯЗЕЙ (OBSIDIAN CANVAS)
+         * 3. ТЕХНИЧЕСКИЙ РАЗДЕЛ: КАРТА СВЯЗЕЙ (OBSIDIAN CANVAS)
          * =========================================================================
          */
         function buildCanvasGraph(stats, timelineCtx) {
@@ -870,7 +1080,6 @@
                     active: status === 'current' || stStat.stagePercent > 0
                 });
 
-                // Ветка Питания (без жёстких цифр калоража)
                 const foodNodeId = `${stage.id}_food`;
                 const foodX = sx - 45;
                 const foodY = stageY + 275;
@@ -893,7 +1102,6 @@
                 });
                 edges.push({ from: stageNodeId, to: foodNodeId, color: '#f59e0b', active: foodDone > 0 });
 
-                // Подузел: Дневник
                 const diaryNodeId = `${stage.id}_diary`;
                 nodes.push({
                     id: diaryNodeId,
@@ -909,7 +1117,6 @@
                 });
                 edges.push({ from: foodNodeId, to: diaryNodeId, color: '#fbbf24', active: stStat.branches.diary.done > 0 });
 
-                // Подузел: Соблюдение плана
                 const planNodeId = `${stage.id}_plan`;
                 nodes.push({
                     id: planNodeId,
@@ -925,7 +1132,6 @@
                 });
                 edges.push({ from: foodNodeId, to: planNodeId, color: '#34d399', active: stStat.branches.plan.done > 0 });
 
-                // Ветка Кардио
                 const cardioNodeId = `${stage.id}_cardio`;
                 const cardioX = sx + 225;
                 const cardioY = stageY + 275;
@@ -948,7 +1154,6 @@
                 });
                 edges.push({ from: stageNodeId, to: cardioNodeId, color: '#38bdf8', active: stStat.branches.cardio.done > 0 });
 
-                // Ветка Силовая с гирями
                 const strengthNodeId = `${stage.id}_strength`;
                 const strengthX = sx + 225;
                 const strengthY = cardioY + 195;
@@ -1133,28 +1338,17 @@
 
         /**
          * =========================================================================
-         * 4. ВКЛАДКА 2: КАЛЕНДАРЬ ПЛАНА (АДАПТАЦИЯ ПОД СМАРТФОНЫ 1..168 ДНЕЙ)
+         * 4. ВКЛАДКА 1 (ПО УМОЛЧАНИЮ): КАЛЕНДАРЬ ПЛАНА (1..168 ДНЕЙ)
          * =========================================================================
          */
-        function renderCalendarView(timelineCtx) {
+        function renderCalendarView(stats, timelineCtx) {
             const allDays = buildAllPlanDays(timelineCtx);
-            const startInput = document.getElementById('planStartDateInput');
-            if (startInput) {
-                startInput.value = appState.startDate;
-            }
-
-            const firstDay = allDays[0];
-            const lastDay = allDays[allDays.length - 1];
-            const rangeSummary = document.getElementById('planDateRangeSummary');
-            if (rangeSummary && firstDay && lastDay) {
-                rangeSummary.textContent = `${firstDay.humanDate} ${firstDay.dateObj.getFullYear()} — ${lastDay.humanDate} ${lastDay.dateObj.getFullYear()} (168 дн.)`;
-            }
 
             const legendEl = document.getElementById('calendarStagesLegend');
             if (legendEl) {
                 legendEl.innerHTML = STAGES_CONFIG.map(s => `
-                    <span class="flex items-center gap-1.5 text-slate-300">
-                        <span class="w-3 h-1.5 rounded-full" style="background-color: ${s.accentColor}"></span>
+                    <span class="flex items-center gap-1 text-slate-300">
+                        <span class="w-2.5 h-1.5 rounded-full" style="background-color: ${s.accentColor}"></span>
                         <span>Эт.${s.number}: ${s.name}</span>
                     </span>
                 `).join('');
@@ -1206,6 +1400,7 @@
                 }
 
                 const monthCard = document.createElement('div');
+                monthCard.id = `calendar_month_${key}`;
                 monthCard.className = 'rounded-2xl bg-[#1e293b]/75 border border-slate-700/80 p-2.5 sm:p-4 shadow-xl flex flex-col gap-2.5';
 
                 let cellsHtml = '';
@@ -1231,9 +1426,31 @@
                         const dashOffset = circumference * (1 - pd.ratio);
                         const isFull = pd.isClosed;
                         const isPartial = pd.ratio > 0 && !isFull;
+                        const hasOvereat = pd.hasOvereat;
 
                         let ringSvg = '';
-                        if (isFull) {
+                        if (hasOvereat) {
+                            const overeatLabel = `+${pd.overeatKcal}`;
+                            const overeatFontSize = overeatLabel.length >= 6
+                                ? '7.2'
+                                : overeatLabel.length === 5
+                                    ? '8.2'
+                                    : '9.5';
+
+                            ringSvg = `
+                                <svg class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 drop-shadow-[0_0_6px_rgba(244,63,94,0.45)]" viewBox="0 0 36 36">
+                                    <circle cx="18" cy="18" r="${radius}" fill="rgba(244, 63, 94, 0.25)" stroke="#f43f5e" stroke-width="2.5"/>
+                                    ${!isFull ? `
+                                        <circle cx="18" cy="18" r="${radius}" fill="none" stroke="#fda4af" stroke-width="2.5"
+                                            stroke-dasharray="${circumference.toFixed(2)}"
+                                            stroke-dashoffset="${dashOffset.toFixed(2)}"
+                                            stroke-linecap="round"
+                                            transform="rotate(-90 18 18)"/>
+                                    ` : ''}
+                                    <text x="18" y="21.4" text-anchor="middle" fill="#fecdd3" font-size="${overeatFontSize}" font-family="JetBrains Mono, monospace" font-weight="800" style="font-variant-numeric: tabular-nums;">${overeatLabel}</text>
+                                </svg>
+                            `;
+                        } else if (isFull) {
                             ringSvg = `
                                 <svg class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 drop-shadow-[0_0_6px_rgba(16,185,129,0.5)]" viewBox="0 0 36 36">
                                     <circle cx="18" cy="18" r="15" fill="#10b981"/>
@@ -1261,16 +1478,20 @@
                             `;
                         }
 
-                        const cellBorderClass = isFull
-                            ? 'bg-emerald-950/35 border-emerald-500/60 hover:border-emerald-400'
-                            : isPartial
-                                ? 'bg-sky-950/25 border-sky-500/45 hover:border-sky-400'
-                                : 'bg-slate-900/90 border-slate-800 hover:border-slate-600';
+                        const cellBorderClass = hasOvereat
+                            ? 'bg-rose-950/35 border-rose-500/70 hover:border-rose-400'
+                            : isFull
+                                ? 'bg-emerald-950/35 border-emerald-500/60 hover:border-emerald-400'
+                                : isPartial
+                                    ? 'bg-sky-950/25 border-sky-500/45 hover:border-sky-400'
+                                    : 'bg-slate-900/90 border-slate-800 hover:border-slate-600';
+
+                        const tooltipOvereat = hasOvereat ? ` • Превышение: +${pd.overeatKcal} ккал` : '';
 
                         cellsHtml += `
-                            <button type="button"
+                            <button id="calendar_day_cell_${pd.globalDayNumber}" type="button"
                                 onclick="navigateFromCalendarToDay('${pd.stage.id}', ${pd.globalDayNumber})"
-                                title="День плана №${pd.globalDayNumber} (${pd.humanDate}) • ${pd.stage.fullTitle}"
+                                title="День плана №${pd.globalDayNumber} (${pd.humanDate}) • ${pd.stage.fullTitle}${tooltipOvereat}"
                                 class="group relative min-h-[82px] sm:min-h-[86px] rounded-xl border ${cellBorderClass} px-1 py-1.5 flex flex-col items-center justify-between transition-all active:scale-95 hover:-translate-y-0.5 hover:shadow-lg overflow-hidden ${pd.isToday ? 'ring-2 ring-amber-400 bg-amber-500/10' : ''}">
                                 
                                 <!-- Верхняя цветная полоска этапа -->
@@ -1278,13 +1499,13 @@
 
                                 <!-- Верхняя строка: число месяца (и индикатор «Сегодня») -->
                                 <div class="w-full flex items-center justify-between px-0.5 pt-0.5 leading-none">
-                                    <span class="text-[10px] sm:text-[11px] font-bold ${pd.isToday ? 'text-amber-300' : isFull ? 'text-emerald-300' : 'text-slate-400'}">
+                                    <span class="text-[10px] sm:text-[11px] font-bold ${pd.isToday ? 'text-amber-300' : hasOvereat ? 'text-rose-300' : isFull ? 'text-emerald-300' : 'text-slate-400'}">
                                         ${dayNum}
                                     </span>
                                     ${pd.isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>' : ''}
                                 </div>
 
-                                <!-- Центр: крупный номер дня плана (1..168) внутри кругового SVG-индикатора -->
+                                <!-- Центр: номер дня плана (1..168) или цифра превышения (+ккал) внутри кружка -->
                                 <div class="my-0.5 flex items-center justify-center">
                                     ${ringSvg}
                                 </div>
@@ -1335,6 +1556,50 @@
                     </div>
                 `;
             }
+
+            // Рендер компактной сводки 5 этапов под календарём (Недели 1–3, 4–6, 7–14, 15–21, 22–24)
+            const stagesSummaryEl = document.getElementById('calendarStagesSummaryGrid');
+            if (stagesSummaryEl && stats) {
+                stagesSummaryEl.innerHTML = STAGES_CONFIG.map(stage => {
+                    const stStat = stats.stagesStats[stage.id];
+                    const status = timelineCtx.stageStatuses[stage.id];
+                    const isComplete = stStat.stagePercent >= 100;
+
+                    let statusPill = '';
+                    if (status === 'current') {
+                        statusPill = `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-400 text-slate-950">Текущий</span>`;
+                    } else if (status === 'past') {
+                        statusPill = `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-800 text-slate-400">Прошедший</span>`;
+                    } else {
+                        statusPill = `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-900 text-slate-500">Будущий</span>`;
+                    }
+
+                    return `
+                        <button type="button" onclick="openStageTracker('${stage.id}')"
+                            class="text-left p-3 rounded-2xl bg-[#1e293b]/70 hover:bg-[#1e293b] border border-slate-800 hover:border-slate-600 transition-all flex flex-col justify-between gap-2 active:scale-[0.99]">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: ${stage.accentColor}">
+                                    Этап ${stage.number} • ${stage.weeksLabel}
+                                </span>
+                                ${statusPill}
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-sm font-bold text-white truncate">${stage.name}</span>
+                                <span class="font-mono text-sm font-extrabold ${isComplete ? 'text-emerald-400' : 'text-white'}">
+                                    ${stStat.stagePercent.toFixed(1)}%
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                                <span>Закрыто: ${stStat.closedDays}/${stStat.totalDays} дн.</span>
+                                <span>Вклад: ${stStat.stageWeightPercent.toFixed(2)}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-300" style="width: ${stStat.stagePercent}%; background-color: ${isComplete ? '#10b981' : stage.accentColor}"></div>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+            }
         }
 
         function navigateFromCalendarToDay(stageId, globalDayNumber) {
@@ -1358,11 +1623,53 @@
             });
         }
 
-        function jumpToTodayInTracker() {
+        /**
+         * Переход ко вчерашнему дню в трекере (удобно утром для закрытия вчерашнего дневника)
+         */
+        function jumpToYesterdayInTracker() {
+            const timelineCtx = getCalendarTimelineContext();
+            const allDays = buildAllPlanDays(timelineCtx);
+            const yesterdayDay = allDays.find(d => d.isYesterday);
+
+            if (yesterdayDay) {
+                navigateFromCalendarToDay(yesterdayDay.stage.id, yesterdayDay.globalDayNumber);
+                showToast(`← Открыт вчерашний день: День ${yesterdayDay.globalDayNumber} (${yesterdayDay.humanDate})`);
+                return;
+            }
+
+            const firstDay = allDays[0];
+            if (firstDay) {
+                navigateFromCalendarToDay(firstDay.stage.id, firstDay.globalDayNumber);
+                showToast(`Вчера план ещё не начался — открыт День 1 (${firstDay.humanDate})`);
+            }
+        }
+
+        /**
+         * Умный переход к «Сегодня»
+         */
+        function jumpToTodaySmart(contextSource) {
             const timelineCtx = getCalendarTimelineContext();
             const allDays = buildAllPlanDays(timelineCtx);
             const targetDay = allDays.find(d => d.isToday) || allDays[timelineCtx.currentGlobalDay - 1] || allDays[0];
-            if (targetDay) {
+            if (!targetDay) return;
+
+            if (contextSource === 'calendar') {
+                setCalendarMonthFilter('current');
+                requestAnimationFrame(() => {
+                    const cellEl = document.getElementById(`calendar_day_cell_${targetDay.globalDayNumber}`);
+                    if (cellEl) {
+                        cellEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        cellEl.classList.remove('day-card-highlight');
+                        void cellEl.offsetWidth;
+                        cellEl.classList.add('day-card-highlight');
+                        setTimeout(() => cellEl.classList.remove('day-card-highlight'), 2400);
+                    }
+                });
+                const labelHint = targetDay.isToday
+                    ? `Сегодня: День ${targetDay.globalDayNumber} (${targetDay.humanDate})`
+                    : `Ближайший день плана: День ${targetDay.globalDayNumber} (${targetDay.humanDate})`;
+                showToast(`📍 ${labelHint}`);
+            } else {
                 navigateFromCalendarToDay(targetDay.stage.id, targetDay.globalDayNumber);
             }
         }
@@ -1383,20 +1690,22 @@
 
             const btnAll = document.getElementById('btnCalFilterAll');
             const btnCur = document.getElementById('btnCalFilterCurrent');
-            if (filter === 'all') {
-                btnAll.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white';
-                btnCur.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white';
-            } else {
-                btnCur.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white';
-                btnAll.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white';
+            if (btnAll && btnCur) {
+                if (filter === 'all') {
+                    btnAll.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white';
+                    btnCur.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white';
+                } else {
+                    btnCur.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors bg-blue-600 text-white';
+                    btnAll.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-slate-400 hover:text-white';
+                }
             }
 
-            renderCalendarView(getCalendarTimelineContext());
+            renderCalendarView(computeFullStatistics(), getCalendarTimelineContext());
         }
 
         /**
          * =========================================================================
-         * 5. ВКЛАДКА 3: ТРЕКЕР ДНЕЙ (ГИБКАЯ СМЕНА ТИПА ДНЯ И ОБМЕН В НЕДЕЛЕ)
+         * 5. ВКЛАДКА 2: ТРЕКЕР ДНЕЙ (ГИБКАЯ СМЕНА ТИПА ДНЯ И ОБМЕН В НЕДЕЛЕ)
          * =========================================================================
          */
         function renderAll() {
@@ -1406,9 +1715,11 @@
             }
             const stats = computeFullStatistics();
             renderHud(stats, timelineCtx);
+            renderSettingsMenuInfo(timelineCtx);
             renderCanvas(stats, timelineCtx);
-            renderCalendarView(timelineCtx);
+            renderCalendarView(stats, timelineCtx);
             renderTracker(stats, timelineCtx);
+            renderAchievementsView();
         }
 
         function renderHud(stats, timelineCtx) {
@@ -1416,20 +1727,50 @@
             document.getElementById('hudTotalBar').style.width = `${stats.totalQuestPercent}%`;
             document.getElementById('hudClosedDays').textContent = stats.totalClosedDays;
 
+            const unlockedCount = ACHIEVEMENTS_LIST.filter(a => !!appState.unlockedAchievements[a.id]).length;
+            const hudAchEl = document.getElementById('hudAchievementsCount');
+            if (hudAchEl) {
+                hudAchEl.textContent = unlockedCount;
+            }
+
             const currentStage = timelineCtx.currentStage;
             const badge = document.getElementById('hudCurrentStageBadge');
-            badge.textContent = `Текущий: Этап ${currentStage.number} (${currentStage.name})`;
-            badge.style.borderColor = `${currentStage.accentColor}66`;
-            badge.style.color = currentStage.accentColor;
-            badge.style.backgroundColor = `${currentStage.accentColor}22`;
+            if (badge) {
+                badge.textContent = `Этап ${currentStage.number} (${currentStage.name})`;
+                badge.style.borderColor = `${currentStage.accentColor}66`;
+                badge.style.color = currentStage.accentColor;
+                badge.style.backgroundColor = `${currentStage.accentColor}22`;
+            }
 
-            const dayInfoEl = document.getElementById('hudCurrentDayInfo');
-            if (timelineCtx.timelinePhase === 'before') {
-                dayInfoEl.textContent = `Старт ${formatHumanDate(parseLocalDate(appState.startDate))}`;
-            } else if (timelineCtx.timelinePhase === 'after') {
-                dayInfoEl.textContent = 'Финиш 24 нед.';
-            } else {
-                dayInfoEl.textContent = `День ${timelineCtx.currentGlobalDay} (Нед. ${timelineCtx.currentWeek})`;
+            const shortStageEl = document.getElementById('hudCurrentStageShort');
+            if (shortStageEl) {
+                shortStageEl.textContent = `Эт.${currentStage.number}: ${currentStage.name}`;
+                shortStageEl.style.color = currentStage.accentColor;
+            }
+
+            const trackerTodayHintEl = document.getElementById('trackerTodayHint');
+            if (trackerTodayHintEl) {
+                if (timelineCtx.timelinePhase === 'before') {
+                    trackerTodayHintEl.textContent = `Старт ${formatHumanDate(parseLocalDate(appState.startDate))}`;
+                } else if (timelineCtx.timelinePhase === 'after') {
+                    trackerTodayHintEl.textContent = 'Финиш 24 нед.';
+                } else {
+                    trackerTodayHintEl.textContent = `День ${timelineCtx.currentGlobalDay} / 168 (Нед. ${timelineCtx.currentWeek})`;
+                }
+            }
+        }
+
+        function renderSettingsMenuInfo(timelineCtx) {
+            const startInput = document.getElementById('menuStartDateInput');
+            if (startInput) {
+                startInput.value = appState.startDate;
+            }
+            const allDays = buildAllPlanDays(timelineCtx);
+            const firstDay = allDays[0];
+            const lastDay = allDays[allDays.length - 1];
+            const summaryEl = document.getElementById('menuDateRangeSummary');
+            if (summaryEl && firstDay && lastDay) {
+                summaryEl.textContent = `${firstDay.humanDate} ${firstDay.dateObj.getFullYear()} — ${lastDay.humanDate} ${lastDay.dateObj.getFullYear()} (168 дн.)`;
             }
         }
 
@@ -1458,6 +1799,7 @@
                 btn.onclick = () => {
                     appState.activeStageId = stage.id;
                     openSwapMenuForGlobalDay = null;
+                    openOvereatEditorForGlobalDay = null;
                     saveState();
                     renderTracker(computeFullStatistics(), getCalendarTimelineContext());
                 };
@@ -1518,9 +1860,6 @@
                             ${stageStatusBannerBadge}
                             <span class="px-2.5 py-0.5 text-xs font-bold rounded-lg border ${activeStage.badgeClass}">
                                 ${activeStage.weeksLabel} (${stStat.totalDays} дней)
-                            </span>
-                            <span class="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                                Гибкий график: типы дней можно менять и обменивать
                             </span>
                         </div>
                         <h2 class="text-xl font-extrabold text-white">${activeStage.fullTitle}</h2>
@@ -1652,31 +1991,37 @@
                     const dayCompletionPercent = Math.round(pd.ratio * 100);
                     const singleTaskStageGain = stStat.dayWeightPercent / pd.tasks.length;
                     const isSwapPopoverOpen = openSwapMenuForGlobalDay === pd.globalDayNumber;
+                    const isOvereatEditorOpen = openOvereatEditorForGlobalDay === pd.globalDayNumber;
 
                     const dayEl = document.createElement('div');
                     dayEl.id = `tracker_global_day_${pd.globalDayNumber}`;
                     dayEl.className = `relative rounded-xl p-3 border transition-all flex flex-col justify-between gap-2.5 ${
-                        pd.isToday
-                            ? 'bg-amber-950/20 border-amber-400 ring-1 ring-amber-400/60 shadow-lg shadow-amber-500/10'
-                            : pd.isClosed
-                                ? 'bg-emerald-950/25 border-emerald-500/60 shadow-md shadow-emerald-500/5'
-                                : 'bg-[#1e293b]/90 border-slate-700/80 hover:border-slate-600'
+                        pd.hasOvereat
+                            ? pd.isToday
+                                ? 'bg-rose-950/30 border-rose-500 ring-2 ring-amber-400/80 shadow-lg shadow-rose-500/15'
+                                : 'bg-rose-950/25 border-rose-500/75 ring-1 ring-rose-500/35 shadow-md shadow-rose-500/10'
+                            : pd.isToday
+                                ? 'bg-amber-950/20 border-amber-400 ring-1 ring-amber-400/60 shadow-lg shadow-amber-500/10'
+                                : pd.isClosed
+                                    ? 'bg-emerald-950/25 border-emerald-500/60 shadow-md shadow-emerald-500/5'
+                                    : 'bg-[#1e293b]/90 border-slate-700/80 hover:border-slate-600'
                     }`;
 
-                    // Варианты других дней этой же недели для обмена типами
                     const otherWeekDays = weekAllSevenDays.filter(od => od.globalDayNumber !== pd.globalDayNumber);
 
                     dayEl.innerHTML = `
                         <div>
-                            <!-- Верхняя строка: День недели, номер дня плана, Сегодня / % -->
+                            <!-- Верхняя строка: День недели, номер дня плана, Сегодня / Вчера / % -->
                             <div class="flex items-center justify-between gap-1 mb-1">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="text-xs font-extrabold ${pd.isToday ? 'text-amber-300' : pd.isClosed ? 'text-emerald-400' : 'text-white'}">${pd.weekdayLabel.short}</span>
+                                    <span class="text-xs font-extrabold ${pd.isToday ? 'text-amber-300' : pd.hasOvereat ? 'text-rose-300' : pd.isClosed ? 'text-emerald-400' : 'text-white'}">${pd.weekdayLabel.short}</span>
                                     <span class="text-[11px] font-mono font-bold text-slate-300">День ${pd.globalDayNumber}</span>
                                 </div>
                                 ${pd.isToday
                                     ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-extrabold uppercase">Сегодня</span>'
-                                    : `<span class="text-[10px] font-mono font-bold ${pd.isClosed ? 'text-emerald-400' : 'text-slate-400'}">${pd.isClosed ? '100% ✓' : `${dayCompletionPercent}%`}</span>`
+                                    : pd.isYesterday
+                                        ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[9px] font-bold uppercase">Вчера</span>'
+                                        : `<span class="text-[10px] font-mono font-bold ${pd.hasOvereat ? 'text-rose-300' : pd.isClosed ? 'text-emerald-400' : 'text-slate-400'}">${pd.isClosed ? (pd.hasOvereat ? '100% ⚠️' : '100% ✓') : `${dayCompletionPercent}%`}</span>`
                                 }
                             </div>
 
@@ -1737,23 +2082,91 @@
 
                             <!-- Мини-прогрессбар дня -->
                             <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden mb-2.5">
-                                <div class="h-full rounded-full transition-all duration-200 ${pd.isClosed ? 'bg-emerald-400' : pd.isToday ? 'bg-amber-400' : 'bg-blue-400'}" style="width: ${dayCompletionPercent}%"></div>
+                                <div class="h-full rounded-full transition-all duration-200 ${pd.hasOvereat ? 'bg-rose-500' : pd.isClosed ? 'bg-emerald-400' : pd.isToday ? 'bg-amber-400' : 'bg-blue-400'}" style="width: ${dayCompletionPercent}%"></div>
                             </div>
 
-                            <!-- Чекбоксы задач дня -->
+                            <!-- Чекбоксы задач дня + контроль превышения калорий -->
                             <div class="space-y-2">
                                 ${pd.tasks.map(t => {
                                     const checked = !!appState.completedTasks[t.id];
-                                    return `
-                                        <label class="flex items-start gap-2 cursor-pointer group">
-                                            <input type="checkbox" class="task-check mt-0.5" ${checked ? 'checked' : ''} onchange="toggleSingleTask('${t.id}', ${singleTaskStageGain})">
-                                            <div class="flex-1 min-w-0">
-                                                <div class="text-[11px] leading-snug transition-colors ${checked ? 'line-through text-slate-500' : 'text-slate-200 group-hover:text-white'}">
-                                                    ${t.label}
+                                    const isPlanTask = t.type === 'plan';
+
+                                    if (!isPlanTask) {
+                                        return `
+                                            <label class="flex items-start gap-2 cursor-pointer group">
+                                                <input type="checkbox" class="task-check mt-0.5" ${checked ? 'checked' : ''} onchange="toggleSingleTask('${t.id}', ${singleTaskStageGain})">
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="text-[11px] leading-snug transition-colors ${checked ? 'line-through text-slate-500' : 'text-slate-200 group-hover:text-white'}">
+                                                        ${t.label}
+                                                    </div>
+                                                    <div class="text-[9px] font-mono text-slate-500">+${singleTaskStageGain.toFixed(2)}% этапа</div>
                                                 </div>
-                                                <div class="text-[9px] font-mono text-slate-500">+${singleTaskStageGain.toFixed(2)}% этапа</div>
+                                            </label>
+                                        `;
+                                    }
+
+                                    return `
+                                        <div class="space-y-1.5">
+                                            <div class="flex items-start gap-2">
+                                                <input type="checkbox" class="task-check mt-0.5" ${checked ? 'checked' : ''} onchange="toggleSingleTask('${t.id}', ${singleTaskStageGain})">
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex flex-wrap items-center justify-between gap-1">
+                                                        <span onclick="toggleSingleTask('${t.id}', ${singleTaskStageGain})" class="cursor-pointer text-[11px] leading-snug transition-colors ${checked ? (pd.hasOvereat ? 'text-rose-200 font-medium' : 'line-through text-slate-500') : 'text-slate-200 hover:text-white'}">
+                                                            ${t.label}
+                                                        </span>
+                                                        <button type="button"
+                                                            onclick="toggleOvereatEditor(${pd.globalDayNumber}); event.stopPropagation();"
+                                                            title="Отметить закрытие дня с превышением калорий (праздник / читмил)"
+                                                            class="px-1.5 py-0.5 rounded text-[9px] font-bold transition-colors border ${
+                                                                pd.hasOvereat
+                                                                    ? 'bg-rose-500/25 text-rose-200 border-rose-500/50 hover:bg-rose-500/35'
+                                                                    : 'bg-slate-900 text-amber-300/90 border-slate-700 hover:border-rose-500/50 hover:text-rose-300'
+                                                            }">
+                                                            ⚠️ Переел
+                                                        </button>
+                                                    </div>
+                                                    <div class="text-[9px] font-mono text-slate-500">+${singleTaskStageGain.toFixed(2)}% этапа</div>
+                                                </div>
                                             </div>
-                                        </label>
+
+                                            ${pd.hasOvereat ? `
+                                                <div onclick="toggleOvereatEditor(${pd.globalDayNumber}); event.stopPropagation();"
+                                                    class="cursor-pointer flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-500/45 text-[10px] font-mono font-bold text-rose-200 hover:bg-rose-500/30 transition-colors">
+                                                    <span>⚠️ Превышение: +${pd.overeatKcal} ккал</span>
+                                                    <span class="text-[9px] text-rose-300 underline">изм.</span>
+                                                </div>
+                                            ` : ''}
+
+                                            ${isOvereatEditorOpen ? `
+                                                <div onclick="event.stopPropagation()" class="p-2 rounded-xl bg-slate-950/95 border border-rose-500/50 shadow-xl space-y-1.5">
+                                                    <label class="block text-[10px] font-semibold text-rose-200">
+                                                        Сколько переел (ккал):
+                                                    </label>
+                                                    <input id="overeatInput_${pd.globalDayNumber}"
+                                                        type="number"
+                                                        inputmode="numeric"
+                                                        min="1"
+                                                        max="20000"
+                                                        step="10"
+                                                        value="${pd.hasOvereat ? pd.overeatKcal : ''}"
+                                                        placeholder="Например: 400"
+                                                        onkeydown="if(event.key==='Enter'){saveOvereatForDay(${pd.globalDayNumber}, '${t.id}', ${singleTaskStageGain});}"
+                                                        class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 focus:border-rose-400 focus:outline-none text-xs font-mono font-bold text-white placeholder-slate-500">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <button type="button"
+                                                            onclick="saveOvereatForDay(${pd.globalDayNumber}, '${t.id}', ${singleTaskStageGain})"
+                                                            class="flex-1 py-1 px-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold transition-colors">
+                                                            Сохранить
+                                                        </button>
+                                                        <button type="button"
+                                                            onclick="clearOvereatForDay(${pd.globalDayNumber})"
+                                                            class="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold transition-colors">
+                                                            Сбросить
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ` : ''}
+                                        </div>
                                     `;
                                 }).join('')}
                             </div>
@@ -1761,11 +2174,15 @@
 
                         <!-- Кнопка быстрого закрытия / сброса дня -->
                         <button type="button" onclick="toggleWholeDay(${pd.globalDayNumber}, '${activeStage.id}')" class="w-full mt-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors ${
-                            pd.isClosed
-                                ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/35'
-                                : 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800'
+                            pd.hasOvereat && pd.isClosed
+                                ? 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 border border-rose-500/45'
+                                : pd.isClosed
+                                    ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/35'
+                                    : 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800'
                         }">
-                            ${pd.isClosed ? 'День закрыт ✓ (Сбросить)' : 'Закрыть день'}
+                            ${pd.isClosed
+                                ? (pd.hasOvereat ? 'Закрыт с превышением ⚠️ (Сбросить)' : 'День закрыт ✓ (Сбросить)')
+                                : 'Закрыть день'}
                         </button>
                     `;
 
@@ -1787,9 +2204,255 @@
 
         /**
          * =========================================================================
-         * 6. ДЕЙСТВИЯ ПОЛЬЗОВАТЕЛЯ: ТИПЫ ДНЕЙ, ОБМЕН В НЕДЕЛЕ, ЭКСПОРТ/ИМПОРТ
+         * 5.5. ВКЛАДКА 3: АЧИВКИ (РУЧНОЕ ЗАПОЛНЕНИЕ, СОРТИРОВКА ПО СЛОЖНОСТИ)
          * =========================================================================
          */
+        function renderAchievementsView() {
+            const bannerEl = document.getElementById('achievementsHeaderBanner');
+            const gridEl = document.getElementById('achievementsGridContainer');
+            if (!bannerEl || !gridEl) return;
+
+            const totalCount = ACHIEVEMENTS_LIST.length;
+            let unlockedCount = 0;
+            let earnedPoints = 0;
+            let maxPoints = 0;
+
+            ACHIEVEMENTS_LIST.forEach(a => {
+                maxPoints += a.difficulty;
+                if (appState.unlockedAchievements[a.id]) {
+                    unlockedCount++;
+                    earnedPoints += a.difficulty;
+                }
+            });
+
+            const completionPct = totalCount > 0 ? (unlockedCount / totalCount) * 100 : 0;
+
+            const statusFilters = [
+                { key: 'all', label: `Все (${totalCount})` },
+                { key: 'unlocked', label: `Открытые (${unlockedCount})` },
+                { key: 'locked', label: `В процессе (${totalCount - unlockedCount})` }
+            ];
+
+            const categoryFilters = [
+                { key: 'all', label: 'Все категории' },
+                ...Object.values(ACHIEVEMENT_CATEGORIES)
+            ];
+
+            bannerEl.innerHTML = `
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-700/70">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <span class="px-2.5 py-0.5 text-xs font-extrabold rounded-lg bg-amber-400/20 text-amber-300 border border-amber-400/35">
+                                🏆 Зал славы и личные вехи
+                            </span>
+                            <span class="text-xs text-slate-400">От простых к сложным • ручная отметка</span>
+                        </div>
+                        <h2 class="text-xl font-extrabold text-white">Достижения на пути к 6 кубикам</h2>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-4 bg-slate-900/90 px-4 py-3 rounded-xl border border-slate-800">
+                        <div>
+                            <div class="text-[11px] text-slate-400">Открыто ачивок</div>
+                            <div class="text-xl font-mono font-extrabold text-amber-400">${unlockedCount} <span class="text-xs text-slate-400 font-normal">/ ${totalCount}</span></div>
+                        </div>
+                        <div class="w-px h-8 bg-slate-800"></div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Очки сложности</div>
+                            <div class="text-xl font-mono font-extrabold text-emerald-400">${earnedPoints} <span class="text-xs text-slate-400 font-normal">/ ${maxPoints}</span></div>
+                        </div>
+                        <div class="w-px h-8 bg-slate-800"></div>
+                        <div class="min-w-[90px]">
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                                <span>Прогресс</span>
+                                <span class="font-mono font-bold text-white">${completionPct.toFixed(0)}%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300" style="width: ${completionPct}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Фильтры по статусу и категориям -->
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 text-xs">
+                    <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 self-start">
+                        ${statusFilters.map(sf => `
+                            <button type="button" onclick="setAchStatusFilter('${sf.key}')"
+                                class="px-2.5 py-1.5 rounded-lg font-semibold transition-colors ${
+                                    appState.achStatusFilter === sf.key
+                                        ? 'bg-amber-500 text-slate-950 font-bold'
+                                        : 'text-slate-400 hover:text-white'
+                                }">
+                                ${sf.label}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        ${categoryFilters.map(cf => `
+                            <button type="button" onclick="setAchCategoryFilter('${cf.key}')"
+                                class="px-2.5 py-1.5 rounded-xl font-semibold border transition-colors ${
+                                    appState.achCategoryFilter === cf.key
+                                        ? 'bg-blue-600 text-white border-blue-500'
+                                        : 'bg-slate-900/80 text-slate-400 border-slate-800 hover:text-white hover:border-slate-700'
+                                }">
+                                ${cf.label}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            const filteredAchievements = ACHIEVEMENTS_LIST.filter(ach => {
+                const isUnlocked = !!appState.unlockedAchievements[ach.id];
+                if (appState.achStatusFilter === 'unlocked' && !isUnlocked) return false;
+                if (appState.achStatusFilter === 'locked' && isUnlocked) return false;
+                if (appState.achCategoryFilter !== 'all' && ach.category !== appState.achCategoryFilter) return false;
+                return true;
+            });
+
+            gridEl.innerHTML = '';
+
+            if (filteredAchievements.length === 0) {
+                gridEl.innerHTML = `
+                    <div class="col-span-full rounded-2xl bg-[#1e293b]/70 border border-slate-800 p-8 text-center text-sm text-slate-400">
+                        Нет достижений по выбранным фильтрам. Нажмите «Все».
+                    </div>
+                `;
+                return;
+            }
+
+            filteredAchievements.forEach(ach => {
+                const unlockedDateIso = appState.unlockedAchievements[ach.id];
+                const isUnlocked = !!unlockedDateIso;
+                const catMeta = ACHIEVEMENT_CATEGORIES[ach.category] || ACHIEVEMENT_CATEGORIES.fitness;
+                const rankMeta = getAchievementRankMeta(ach.difficulty);
+
+                const card = document.createElement('div');
+                card.className = `rounded-2xl border p-4 transition-all flex flex-col justify-between gap-3.5 shadow-lg ${
+                    isUnlocked
+                        ? `${rankMeta.unlockedCardClass}`
+                        : 'bg-[#1e293b]/65 border-slate-800 hover:border-slate-700'
+                }`;
+
+                const unlockedHumanDate = isUnlocked ? formatHumanDate(parseLocalDate(unlockedDateIso)) : '';
+
+                card.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <span class="text-[10px] font-mono font-bold text-slate-500">#${String(ach.order).padStart(2, '0')}</span>
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${rankMeta.badgeClass}">
+                                    ${rankMeta.label} • Ур.${ach.difficulty}/10
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-start gap-3">
+                            <div class="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center text-2xl border bg-gradient-to-br ${rankMeta.iconBgClass} shadow-inner transition-transform ${
+                                isUnlocked ? 'scale-105' : 'grayscale opacity-70'
+                            }">
+                                ${ach.icon}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <span class="inline-block px-2 py-0.5 mb-1.5 rounded-md text-[10px] font-semibold border ${catMeta.badgeClass}">
+                                    ${catMeta.label}
+                                </span>
+                                <h3 class="text-sm font-bold leading-snug ${isUnlocked ? 'text-white' : 'text-slate-200'}">
+                                    ${ach.title}
+                                </h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2.5 border-t border-slate-800/80 space-y-2">
+                        ${isUnlocked ? `
+                            <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-950/60 px-2.5 py-1.5 rounded-xl border border-slate-800">
+                                <span class="text-emerald-400 font-semibold">✓ Получено: ${unlockedHumanDate}</span>
+                                <input type="date"
+                                    value="${unlockedDateIso}"
+                                    onchange="updateAchievementDate('${ach.id}', this.value)"
+                                    title="Изменить дату получения ачивки"
+                                    class="bg-transparent text-[10px] font-mono text-slate-400 hover:text-white focus:outline-none w-[98px]">
+                            </div>
+                        ` : ''}
+
+                        <button type="button"
+                            onclick="toggleAchievement('${ach.id}')"
+                            class="w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                                isUnlocked
+                                    ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40'
+                                    : 'bg-slate-900 hover:bg-amber-500/20 text-slate-300 hover:text-amber-200 border border-slate-700 hover:border-amber-500/45'
+                            }">
+                            ${isUnlocked ? '🏆 Ачивка открыта (Снять)' : 'Отметить выполнение'}
+                        </button>
+                    </div>
+                `;
+
+                gridEl.appendChild(card);
+            });
+        }
+
+        function toggleAchievement(achId) {
+            const ach = ACHIEVEMENTS_LIST.find(a => a.id === achId);
+            if (!ach) return;
+
+            if (appState.unlockedAchievements[achId]) {
+                delete appState.unlockedAchievements[achId];
+                showToast(`Ачивка снята: «${ach.title}»`);
+            } else {
+                appState.unlockedAchievements[achId] = formatIsoDate(new Date());
+                showToast(`🏆 Ачивка открыта: «${ach.title}» (+${ach.difficulty} очк.)!`);
+            }
+
+            saveState();
+            renderAll();
+        }
+
+        function updateAchievementDate(achId, newDateIso) {
+            if (!newDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(newDateIso)) return;
+            appState.unlockedAchievements[achId] = newDateIso;
+            saveState();
+            renderAchievementsView();
+            showToast('Дата получения ачивки обновлена');
+        }
+
+        function setAchStatusFilter(filter) {
+            appState.achStatusFilter = filter;
+            saveState();
+            renderAchievementsView();
+        }
+
+        function setAchCategoryFilter(category) {
+            appState.achCategoryFilter = category;
+            saveState();
+            renderAchievementsView();
+        }
+
+        /**
+         * =========================================================================
+         * 6. ДЕЙСТВИЯ ПОЛЬЗОВАТЕЛЯ: МЕНЮ НАСТРОЕК, ТИПЫ ДНЕЙ, ОБМЕН В НЕДЕЛЕ
+         * =========================================================================
+         */
+        function openSettingsDrawer() {
+            renderSettingsMenuInfo(getCalendarTimelineContext());
+            const modal = document.getElementById('settingsDrawerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsDrawer() {
+            const modal = document.getElementById('settingsDrawerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openCanvasFromMenu() {
+            closeSettingsDrawer();
+            setViewMode('canvas');
+            requestAnimationFrame(() => fitCanvasToScreen());
+        }
+
         function setSpecificDayType(globalDayNumber, newType) {
             const currentType = getEffectiveDayType(globalDayNumber);
             if (currentType === newType) return;
@@ -1801,7 +2464,6 @@
                 appState.dayTypeOverrides[globalDayNumber] = newType;
             }
 
-            // Если переключили на отдых, очищаем отметки тренировок для этого дня
             if (newType === 'rest') {
                 delete appState.completedTasks[`gd${globalDayNumber}_strength`];
                 delete appState.completedTasks[`gd${globalDayNumber}_cardio`];
@@ -1826,9 +2488,6 @@
             renderTracker(computeFullStatistics(), getCalendarTimelineContext());
         }
 
-        /**
-         * Меняет типы двух дней в рамках одной недели местами (вместе со статусом выполнения тренировки)
-         */
         function swapDayTypesInWeek(dayA, dayB) {
             const typeA = getEffectiveDayType(dayA);
             const typeB = getEffectiveDayType(dayB);
@@ -1836,13 +2495,11 @@
             const workoutDoneA = !!appState.completedTasks[`gd${dayA}_${typeA}`];
             const workoutDoneB = !!appState.completedTasks[`gd${dayB}_${typeB}`];
 
-            // Очищаем старые тренировочные отметки обоих дней
             delete appState.completedTasks[`gd${dayA}_strength`];
             delete appState.completedTasks[`gd${dayA}_cardio`];
             delete appState.completedTasks[`gd${dayB}_strength`];
             delete appState.completedTasks[`gd${dayB}_cardio`];
 
-            // Записываем новые типы с учётом дефолтных
             const defaultA = DEFAULT_DAY_TYPE_BY_WEEKDAY[(dayA - 1) % 7];
             const defaultB = DEFAULT_DAY_TYPE_BY_WEEKDAY[(dayB - 1) % 7];
 
@@ -1852,7 +2509,6 @@
             if (typeA === defaultB) delete appState.dayTypeOverrides[dayB];
             else appState.dayTypeOverrides[dayB] = typeA;
 
-            // Переносим отметки выполнения тренировок вслед за типом дня
             if (workoutDoneB && (typeB === 'strength' || typeB === 'cardio')) {
                 appState.completedTasks[`gd${dayA}_${typeB}`] = true;
             }
@@ -1869,12 +2525,70 @@
         function toggleSingleTask(taskId, gainPercent) {
             if (appState.completedTasks[taskId]) {
                 delete appState.completedTasks[taskId];
+                const planMatch = taskId.match(/^gd(\d+)_plan$/);
+                if (planMatch) {
+                    delete appState.overeatData[Number(planMatch[1])];
+                }
             } else {
                 appState.completedTasks[taskId] = true;
                 showToast(`+${gainPercent.toFixed(2)}% к прогрессу этапа!`);
             }
             saveState();
             renderAll();
+        }
+
+        function toggleOvereatEditor(globalDayNumber) {
+            openSwapMenuForGlobalDay = null;
+            if (openOvereatEditorForGlobalDay === globalDayNumber) {
+                openOvereatEditorForGlobalDay = null;
+            } else {
+                openOvereatEditorForGlobalDay = globalDayNumber;
+            }
+            renderTracker(computeFullStatistics(), getCalendarTimelineContext());
+
+            if (openOvereatEditorForGlobalDay === globalDayNumber) {
+                requestAnimationFrame(() => {
+                    const input = document.getElementById(`overeatInput_${globalDayNumber}`);
+                    if (input) {
+                        input.focus();
+                        input.select();
+                    }
+                });
+            }
+        }
+
+        function saveOvereatForDay(globalDayNumber, planTaskId, gainPercent) {
+            const input = document.getElementById(`overeatInput_${globalDayNumber}`);
+            const rawVal = input ? parseInt(input.value, 10) : NaN;
+
+            if (isNaN(rawVal) || rawVal <= 0) {
+                showToast('Введите положительное число калорий (например, 400)');
+                return;
+            }
+
+            const clampedVal = Math.min(rawVal, 20000);
+            appState.overeatData[globalDayNumber] = clampedVal;
+
+            const wasUnchecked = !appState.completedTasks[planTaskId];
+            appState.completedTasks[planTaskId] = true;
+
+            openOvereatEditorForGlobalDay = null;
+            saveState();
+            renderAll();
+
+            if (wasUnchecked) {
+                showToast(`⚠️ День ${globalDayNumber}: зачтён с превышением +${clampedVal} ккал (+${gainPercent.toFixed(2)}% этапа)`);
+            } else {
+                showToast(`⚠️ День ${globalDayNumber}: превышение +${clampedVal} ккал сохранено`);
+            }
+        }
+
+        function clearOvereatForDay(globalDayNumber) {
+            delete appState.overeatData[globalDayNumber];
+            openOvereatEditorForGlobalDay = null;
+            saveState();
+            renderAll();
+            showToast(`День ${globalDayNumber}: отметка превышения убрана`);
         }
 
         function toggleWholeDay(globalDayNumber, stageId) {
@@ -1886,12 +2600,14 @@
 
             if (allDone) {
                 tasks.forEach(t => delete appState.completedTasks[t.id]);
+                delete appState.overeatData[globalDayNumber];
             } else {
                 tasks.forEach(t => { appState.completedTasks[t.id] = true; });
                 const dayWeight = 100 / stage.daysCount;
                 showToast(`День ${globalDayNumber} закрыт на 100%! (+${dayWeight.toFixed(2)}% этапа)`);
             }
 
+            openOvereatEditorForGlobalDay = null;
             saveState();
             renderAll();
         }
@@ -1899,6 +2615,7 @@
         function setDayFilter(filter) {
             appState.dayFilter = filter;
             openSwapMenuForGlobalDay = null;
+            openOvereatEditorForGlobalDay = null;
             saveState();
             renderTracker(computeFullStatistics(), getCalendarTimelineContext());
         }
@@ -1906,42 +2623,60 @@
         function openStageTracker(stageId) {
             appState.activeStageId = stageId;
             openSwapMenuForGlobalDay = null;
+            openOvereatEditorForGlobalDay = null;
             setViewMode('tracker');
         }
 
         function setViewMode(mode) {
-            appState.viewMode = mode;
+            const validModes = ['calendar', 'tracker', 'achievements', 'canvas'];
+            const safeMode = validModes.includes(mode) ? mode : 'calendar';
+
+            appState.viewMode = safeMode;
             openSwapMenuForGlobalDay = null;
+            openOvereatEditorForGlobalDay = null;
             saveState();
 
             const canvasContainer = document.getElementById('canvasModeContainer');
             const calendarContainer = document.getElementById('calendarModeContainer');
             const trackerContainer = document.getElementById('trackerModeContainer');
+            const achievementsContainer = document.getElementById('achievementsModeContainer');
 
-            const btnCanvas = document.getElementById('btnViewCanvas');
             const btnCalendar = document.getElementById('btnViewCalendar');
             const btnTracker = document.getElementById('btnViewTracker');
+            const btnAchievements = document.getElementById('btnViewAchievements');
+            const btnSettingsMenu = document.getElementById('btnOpenSettingsMenu');
 
-            const inactiveClass = 'flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-slate-400 hover:text-white';
-            const activeClass = 'flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-blue-600 text-white shadow-sm';
+            const inactiveClass = 'flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+            const activeClass = 'flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-blue-600 text-white shadow-sm';
+            const activeAchClass = 'flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-amber-500 text-slate-950 shadow-sm';
 
             canvasContainer.classList.add('hidden');
             calendarContainer.classList.add('hidden');
             trackerContainer.classList.add('hidden');
+            achievementsContainer.classList.add('hidden');
 
-            btnCanvas.className = inactiveClass;
             btnCalendar.className = inactiveClass;
             btnTracker.className = inactiveClass;
+            btnAchievements.className = inactiveClass;
 
-            if (mode === 'canvas') {
+            if (btnSettingsMenu) {
+                btnSettingsMenu.classList.remove('ring-2', 'ring-blue-500');
+            }
+
+            if (safeMode === 'canvas') {
                 canvasContainer.classList.remove('hidden');
-                btnCanvas.className = activeClass;
-            } else if (mode === 'calendar') {
-                calendarContainer.classList.remove('hidden');
-                btnCalendar.className = activeClass;
-            } else {
+                if (btnSettingsMenu) {
+                    btnSettingsMenu.classList.add('ring-2', 'ring-blue-500');
+                }
+            } else if (safeMode === 'tracker') {
                 trackerContainer.classList.remove('hidden');
                 btnTracker.className = activeClass;
+            } else if (safeMode === 'achievements') {
+                achievementsContainer.classList.remove('hidden');
+                btnAchievements.className = activeAchClass;
+            } else {
+                calendarContainer.classList.remove('hidden');
+                btnCalendar.className = activeClass;
             }
 
             renderAll();
@@ -1961,7 +2696,9 @@
                     exportedAt: new Date().toISOString(),
                     startDate: appState.startDate,
                     completedTasks: appState.completedTasks,
+                    overeatData: appState.overeatData,
                     dayTypeOverrides: appState.dayTypeOverrides,
+                    unlockedAchievements: appState.unlockedAchievements,
                     nodePositions: appState.nodePositions,
                     activeStageId: appState.activeStageId
                 };
@@ -2008,8 +2745,14 @@
                         ? parsed.startDate
                         : appState.startDate;
                     appState.completedTasks = parsed.completedTasks || {};
+                    appState.overeatData = (parsed.overeatData && typeof parsed.overeatData === 'object')
+                        ? parsed.overeatData
+                        : {};
                     appState.dayTypeOverrides = (parsed.dayTypeOverrides && typeof parsed.dayTypeOverrides === 'object')
                         ? parsed.dayTypeOverrides
+                        : {};
+                    appState.unlockedAchievements = (parsed.unlockedAchievements && typeof parsed.unlockedAchievements === 'object')
+                        ? parsed.unlockedAchievements
                         : {};
                     appState.nodePositions = (parsed.nodePositions && typeof parsed.nodePositions === 'object')
                         ? parsed.nodePositions
@@ -2019,9 +2762,10 @@
                     }
 
                     saveState();
+                    closeSettingsDrawer();
                     renderAll();
                     fitCanvasToScreen();
-                    showToast('⬆ Прогресс успешно восстановлен из бэкапа!');
+                    showToast('⬆ Прогресс и ачивки успешно восстановлены из бэкапа!');
                 } catch (err) {
                     console.error('Ошибка чтения JSON:', err);
                     showToast('Ошибка: файл повреждён или не является JSON');
@@ -2143,10 +2887,17 @@
                 isPanning = false;
             });
 
-            // Закрытие поповера обмена при клике вне него
             document.addEventListener('click', () => {
+                let needReRender = false;
                 if (openSwapMenuForGlobalDay !== null) {
                     openSwapMenuForGlobalDay = null;
+                    needReRender = true;
+                }
+                if (openOvereatEditorForGlobalDay !== null) {
+                    openOvereatEditorForGlobalDay = null;
+                    needReRender = true;
+                }
+                if (needReRender) {
                     renderTracker(computeFullStatistics(), getCalendarTimelineContext());
                 }
             });
@@ -2177,36 +2928,48 @@
         function fitCanvasToScreen() {
             const vp = document.getElementById('canvasModeContainer');
             const vw = vp.clientWidth || window.innerWidth;
-            const vh = vp.clientHeight || (window.innerHeight - 60);
+            const vh = vp.clientHeight || (window.innerHeight - 110);
 
             const contentW = 2850;
             const contentH = 1040;
 
-            camera.scale = Math.max(Math.min((vw * 0.94) / contentW, (vh * 0.88) / contentH, 0.85), 0.34);
+            camera.scale = Math.max(Math.min((vw * 0.94) / contentW, (vh * 0.86) / contentH, 0.85), 0.34);
             camera.x = (vw - contentW * camera.scale) / 2 - 40 * camera.scale;
-            camera.y = Math.max((vh - contentH * camera.scale) / 2, 16);
+            camera.y = Math.max((vh - contentH * camera.scale) / 2, 46);
             updateCameraTransform();
         }
 
         /**
          * =========================================================================
-         * 9. СОХРАНЕНИЕ В LOCALSTORAGE, СБРОС И УВЕДОМЛЕНИЯ
+         * 9. СОХРАНЕНИЕ В LOCALSTORAGE, МИГРАЦИЯ И УВЕДОМЛЕНИЯ
          * =========================================================================
          */
         function loadState() {
             try {
-                const raw = localStorage.getItem(STORAGE_KEY);
+                const currentRaw = localStorage.getItem(STORAGE_KEY);
+                const legacyRaw = !currentRaw
+                    ? (localStorage.getItem('sixpack_quest_v1_5')
+                        || localStorage.getItem('sixpack_quest_v1_4')
+                        || localStorage.getItem('sixpack_quest_v1_3')
+                        || localStorage.getItem('sixpack_quest_v1_2'))
+                    : null;
+
+                const raw = currentRaw || legacyRaw;
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     appState = {
-                        startDate: parsed.startDate || getNearestMondayIso(),
+                        startDate: parsed.startDate || DEFAULT_START_DATE,
                         completedTasks: parsed.completedTasks || {},
+                        overeatData: parsed.overeatData || {},
                         dayTypeOverrides: parsed.dayTypeOverrides || {},
+                        unlockedAchievements: parsed.unlockedAchievements || {},
                         nodePositions: parsed.nodePositions || {},
                         activeStageId: parsed.activeStageId || null,
-                        viewMode: parsed.viewMode || 'canvas',
+                        viewMode: currentRaw ? (parsed.viewMode || 'calendar') : 'calendar',
                         dayFilter: parsed.dayFilter || 'all',
-                        calendarMonthFilter: parsed.calendarMonthFilter || 'all'
+                        calendarMonthFilter: parsed.calendarMonthFilter || 'all',
+                        achStatusFilter: parsed.achStatusFilter || 'all',
+                        achCategoryFilter: parsed.achCategoryFilter || 'all'
                     };
                 }
             } catch (e) {
@@ -2237,21 +3000,26 @@
         function executeFullReset() {
             const timelineCtx = getCalendarTimelineContext();
             appState = {
-                startDate: appState.startDate || getNearestMondayIso(),
+                startDate: appState.startDate || DEFAULT_START_DATE,
                 completedTasks: {},
+                overeatData: {},
                 dayTypeOverrides: {},
+                unlockedAchievements: {},
                 nodePositions: {},
                 activeStageId: timelineCtx.currentStage.id,
-                viewMode: appState.viewMode,
+                viewMode: 'calendar',
                 dayFilter: 'all',
-                calendarMonthFilter: 'all'
+                calendarMonthFilter: 'all',
+                achStatusFilter: 'all',
+                achCategoryFilter: 'all'
             };
             openSwapMenuForGlobalDay = null;
+            openOvereatEditorForGlobalDay = null;
             saveState();
-            renderAll();
+            setViewMode('calendar');
             fitCanvasToScreen();
             closeResetModal();
-            showToast('Прогресс сброшен к 0.00%');
+            showToast('Прогресс и ачивки сброшены к 0.00%');
         }
 
         function showToast(text) {
@@ -2276,16 +3044,22 @@
 
             setupCanvasControls();
             setCalendarMonthFilter(appState.calendarMonthFilter || 'all');
-            setViewMode(appState.viewMode || 'canvas');
+            setViewMode(appState.viewMode || 'calendar');
             fitCanvasToScreen();
         };
     </script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
-    });
-  }
-</script>
+
+    <!-- Регистрация Service Worker для установки PWA с проверкой обновлений -->
+    <script>
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').then((reg) => {
+                    if (reg && typeof reg.update === 'function') {
+                        reg.update();
+                    }
+                }).catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>
